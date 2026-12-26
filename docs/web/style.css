@@ -1,0 +1,141 @@
+/* One palette for the whole page, day and night: the sea around the ship, its foam, and Mina's red. */
+@font-face { font-family: Harbor; src: url(harbor.woff) format("woff"); font-display: swap }
+:root {
+  color-scheme: dark; --sea: #0f2733; --deep: #0a1a23; --wave: #1b4a56; --teal: #17505c; --foam: #a5dcf3; --pale: #d9f0fa; --ink: #08161e;
+  --bone: #f6ecd9; --red: #dc1a37; --wood: #4a180c; --brass: #e2ae5b;
+  /* Harbor has 10 pixels to the em, so its sizes stay multiples of 10 */
+  --h1: 60px; --h2: 40px; --h3: 20px; --huge: 100px;
+}
+* { box-sizing: border-box; min-width: 0 }
+html { scroll-behavior: smooth }
+body { margin: 0; background: var(--deep); color: var(--bone); font: 17px/1.6 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; -webkit-text-size-adjust: 100% }
+h1, h2, h3, dd, .name, .button, .choices button, .tabs button, .tag, .timeline b { font-family: Harbor, ui-monospace, Menlo, Consolas, monospace; font-weight: 400; -webkit-font-smoothing: none; font-smooth: never }
+h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; padding: 0 }
+h1 { font-size: var(--h1); line-height: 1.1; text-wrap: balance }
+h2 { font-size: var(--h2); line-height: 1.1; text-wrap: balance; margin-bottom: 20px }
+h3 { font-size: var(--h3); line-height: 1.2 }
+p { max-width: 66ch; text-wrap: pretty }
+p + p { margin-top: 14px }
+ul, ol { list-style: none }
+a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: 3px }
+a:hover { text-decoration-color: var(--red) }
+img, canvas { display: block; max-width: 100% }
+:focus-visible { outline: 3px solid var(--brass); outline-offset: 5px }
+.lead { font-size: 19px; line-height: 1.55 }
+.small { font-size: 14px; line-height: 1.5; opacity: .86 }
+.skip { position: absolute; left: -999px; z-index: 9; background: var(--foam); color: var(--ink); padding: 12px }
+.skip:focus { left: 8px; top: 8px }
+.band { position: relative; padding-block: clamp(56px, 8vw, 112px); padding-inline: max(calc((100vw - 1240px) / 2), 5vw, 18px) }
+.split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 72px); align-items: center }
+.wide-left { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr) }
+
+/* Buttons and boxes with corners cut out by one pixel of the typeface */
+.button, .choices button, .tabs button, pre { --c: var(--red); --p: 4px; border: 0; border-radius: 0; background: var(--c); box-shadow: 0 calc(-1 * var(--p)) var(--c), 0 var(--p) var(--c), var(--p) 0 var(--c), calc(-1 * var(--p)) 0 var(--c); margin: var(--p) }
+.button { display: inline-block; font-size: 20px; line-height: 24px; padding: 10px 16px; color: #fff; text-decoration: none }
+.button:hover { --c: #f0304d }
+.button.quiet { --c: var(--teal) } .button.quiet:hover { --c: #216877 }
+.actions { display: flex; flex-wrap: wrap; gap: 14px; margin-block: 28px 22px }
+
+.hero { background: var(--sea); padding-top: 18px; padding-bottom: clamp(72px, 8vw, 120px); overflow: clip; isolation: isolate }
+#sea { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; z-index: -1; image-rendering: pixelated }
+nav { display: flex; flex-wrap: wrap; gap: 4px 26px; align-items: center; margin-bottom: clamp(30px, 5vw, 64px); font-size: 16px }
+nav a { text-decoration: none; padding: 10px 0; line-height: 24px } nav a:hover { text-decoration: underline; text-decoration-color: var(--red) }
+.name { font-size: 20px; margin-right: auto }
+.intro .lead { margin-top: 22px }
+
+/* An open iPhone Duo, from its screen's real proportions: 951 x 669 points with corners of 55 */
+.phone-figure { container-type: inline-size }
+.phone { padding: 2.1cqw; border-radius: 7.6cqw; background: #0a0c0e; box-shadow: inset 0 0 0 .35cqw #7d8b93, inset 0 0 0 .8cqw #2a3238, 0 3.4cqw 0 -.4cqw rgb(4 12 17 / .55); position: relative }
+.phone::before, .phone::after { content: ""; position: absolute; left: 50%; width: .5cqw; height: .8cqw; background: #10161a } .phone::before { top: 0 } .phone::after { bottom: 0 }
+.glass { position: relative; aspect-ratio: 256 / 180; overflow: hidden; background: #000; touch-action: pan-y; cursor: ew-resize; user-select: none; -webkit-user-select: none }
+.phone .glass { border-radius: 5.55cqw }
+.glass img, .glass canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none }
+.flat { box-shadow: 0 0 0 4px var(--ink), 12px 14px 0 4px rgb(0 0 0 / .38) }
+img.flat { width: 100%; height: auto }
+.line { position: absolute; top: 0; bottom: 0; left: calc(var(--at, 50) * 1%); width: 4px; margin-left: -2px; background: var(--bone); pointer-events: none }
+.line::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; background: var(--bone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2308161e' d='M4 2v7H3V8H2V6H1V5h1V3h1V2zM7 2v7h1V8h1V6h1V5H9V3H8V2z'/%3E%3C/svg%3E"); clip-path: polygon(4px 0, 40px 0, 40px 4px, 44px 4px, 44px 40px, 40px 40px, 40px 44px, 4px 44px, 4px 40px, 0 40px, 0 4px, 4px 4px) }
+.glass input { position: absolute; inset: auto 0 0; width: 100%; height: 44px; margin: 0; opacity: 0; pointer-events: none }
+.glass:has(input:focus-visible) { outline: 3px solid var(--brass); outline-offset: 5px }
+.tag { position: absolute; top: 14px; font-size: 20px; line-height: 20px; padding: 6px 8px 8px; background: rgb(8 22 30 / .86); color: var(--bone); pointer-events: none }
+.tag.left { left: 7% } .tag.right { right: 7% } .flat .tag.left { left: 14px } .flat .tag.right { right: 14px }
+.phone-figure figcaption { display: flex; gap: 14px 24px; align-items: center; margin-top: 6.5cqw; font-size: 15px; line-height: 1.45 }
+.choices, .tabs { display: flex; flex-wrap: wrap; gap: 12px; flex: none }
+.choices button, .tabs button { font-size: 20px; line-height: 24px; padding: 10px 14px; color: var(--bone); --c: var(--teal); cursor: pointer }
+.choices button:hover, .tabs button:hover { --c: #216877 }
+.choices button[aria-pressed=true], .tabs button[aria-selected=true] { --c: var(--foam); color: var(--ink) }
+
+/* Where the browser can't run the filters, nothing says that it does */
+.plain .phone :is(.line, .tag, input), .plain .phone-figure figcaption { display: none }
+.plain .phone .glass { cursor: auto }
+.looks > img { width: 100%; height: auto; margin-top: 36px }
+
+/* Foam between the sea and the next band: a row of pixels, four to one */
+.figures { background: var(--foam); color: var(--ink); padding-block: clamp(36px, 5vw, 64px) }
+/* A wave of pixels on top of a band, four to one, with foam on its crest. The upper edge is empty and cut off, or a thin line would show there */
+.wave::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 28px; background: var(--crest) repeat-x; clip-path: inset(2px 0 0) }
+.figures { --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28' viewBox='0 -1 40 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 6V3h2V2h2V1h5v1h2v1h3v1h3V3h2V1h2V0h6v1h2v2h3v1h3V3h2V2h3v4z'/%3E%3Cpath fill='%23a5dcf3' d='M0 6V4h2V3h2V2h5v1h2v1h3v1h3V4h2V2h2V1h6v1h2v2h3v1h3V4h2V3h3v3z'/%3E%3C/svg%3E") }
+.play { --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28' viewBox='0 -1 40 7' shape-rendering='crispEdges'%3E%3Cpath fill='%234a8792' d='M0 6V3h2V2h2V1h5v1h2v1h3v1h3V3h2V1h2V0h6v1h2v2h3v1h3V3h2V2h3v4z'/%3E%3Cpath fill='%2317505c' d='M0 6V4h2V3h2V2h5v1h2v1h3v1h3V4h2V2h2V1h6v1h2v2h3v1h3V4h2V3h3v3z'/%3E%3C/svg%3E") }
+.install { --crest: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='28' viewBox='0 -1 40 7' shape-rendering='crispEdges'%3E%3Cpath fill='%23fff' d='M0 6V3h2V2h2V1h5v1h2v1h3v1h3V3h2V1h2V0h6v1h2v2h3v1h3V3h2V2h3v4z'/%3E%3Cpath fill='%23d9f0fa' d='M0 6V4h2V3h2V2h5v1h2v1h3v1h3V4h2V2h2V1h6v1h2v2h3v1h3V4h2V3h3v3z'/%3E%3C/svg%3E") }
+.figures dl { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px clamp(20px, 3vw, 44px); margin-bottom: 26px }
+.figures dl div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 6px }
+.figures dd { font-size: var(--huge); line-height: 1; white-space: nowrap } .figures dd small { font-size: 40px; margin-left: 8px }
+.figures dt { font-size: 17px; line-height: 1.4; max-width: 22ch }
+
+.world { background: var(--deep) }
+.world figcaption { margin-top: 26px }
+.play { background: var(--teal) }
+.play h2 { margin-bottom: 36px }
+.play .split { align-items: start }
+.features { display: grid; gap: 26px } .features p, .limits li p { margin-top: 6px }
+.looks { background: var(--ink) }
+.closeups { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px clamp(12px, 2vw, 24px); margin-top: 36px }
+.closeups canvas { width: 100%; aspect-ratio: 1; background: #1a1208 }
+.closeups h3 { margin-top: 16px } .closeups p { font-size: 16px; line-height: 1.45; margin-top: 4px }
+
+.install { background: var(--pale); color: var(--ink); --brass: #9a5c00 }
+.tabs { margin-block: 32px 28px } .tabs button { --c: #b3d9e8; color: var(--ink) } .tabs button:hover { --c: #9acde1 }
+.tabs button[aria-selected=true] { --c: var(--sea); color: var(--bone) }
+.panel ol { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px clamp(20px, 3vw, 40px) }
+.panel li { border-top: 4px solid var(--ink); padding-top: 16px } .panel li p { margin-top: 8px }
+.panel + .panel { margin-top: 48px } .js .panel { margin-top: 0 } .js .panel[hidden] { display: none }
+pre { --c: var(--ink); color: var(--pale); padding: 10px 12px; margin-top: 16px; display: flex; gap: 10px; align-items: center; justify-content: space-between }
+pre code { font: 15px/1.5 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; overflow-wrap: break-word }
+pre code span { white-space: nowrap }
+pre button { flex: none; font: inherit; font-size: 14px; line-height: 20px; min-height: 44px; margin: -10px -8px -10px 0; padding: 0 8px; border: 0; background: none; color: var(--foam); cursor: pointer; text-decoration: underline; text-underline-offset: 3px }
+.status { margin-block: 30px 20px !important; max-width: none }
+
+.limits { background: var(--wood) }
+.limits ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 34px clamp(24px, 4vw, 56px); margin-block: 36px 38px }
+
+.story { background: var(--sea) }
+.timeline { position: relative; height: 178px; margin-block: 44px 20px }
+.timeline::before { content: ""; position: absolute; left: 0; right: 0; top: 82px; height: 8px; background: repeating-linear-gradient(90deg, var(--foam) 0 12px, transparent 12px 16px) }
+.timeline li { position: absolute; left: calc(var(--at) * 1%); top: 106px; width: 15%; font-size: 16px; line-height: 1.35 }
+.timeline li:nth-child(even) { top: auto; bottom: 112px }
+.timeline li::before { content: ""; position: absolute; left: 0; top: -32px; width: 16px; height: 24px; background: var(--red) } .timeline li:nth-child(even)::before { top: auto; bottom: -32px }
+.timeline li:last-child { left: auto; right: 0; text-align: right } .timeline li:last-child::before { left: auto; right: 0 }
+.timeline b { display: block; font-size: 30px; line-height: 1.1; color: var(--foam) }
+.story p + p { margin-top: 24px }
+
+footer { background: var(--ink); font-size: 15px; padding-block: 44px 56px !important; display: grid; grid-template-columns: 1fr 1fr; gap: 24px 64px }
+
+@media (max-width: 1180px) { :root { --h1: 50px; --huge: 80px } .panel ol { grid-template-columns: repeat(2, minmax(0, 1fr)) } }
+@media (max-width: 900px) {
+  :root { --h1: 50px; --h2: 40px; --huge: 70px }
+  .split, .wide-left { grid-template-columns: minmax(0, 1fr) }
+  .world .split > div { order: -1 }
+  .figures dl, .closeups, .limits ul { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  .timeline { height: auto; padding-left: 40px; display: grid; gap: 22px }
+  .timeline::before { left: 4px; right: auto; top: 6px; bottom: 30px; width: 8px; height: auto; background: repeating-linear-gradient(var(--foam) 0 12px, transparent 12px 16px) }
+  .timeline li, .timeline li:last-child { position: relative; inset: auto !important; width: auto; text-align: left }
+  .timeline li::before, .timeline li:nth-child(even)::before, .timeline li:last-child::before { left: -40px; right: auto; top: 6px; bottom: auto; width: 16px; height: 16px }
+}
+@media (max-width: 620px) {
+  :root { --h1: 40px; --h2: 30px; --huge: 60px } .figures dd small { font-size: 30px }
+  .lead { font-size: 18px } nav { gap: 0 20px } .name { flex-basis: 100% }
+  .phone-figure figcaption { flex-direction: column; align-items: flex-start }
+  .panel ol, .limits ul, footer { grid-template-columns: minmax(0, 1fr) }
+  .tag { top: 10px }
+}
+@media (max-width: 370px) { :root { --h1: 30px } }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }

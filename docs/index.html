@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mina the Hollower on iPhone (unofficial)</title>
+<meta name="description" content="Turn your own Steam copy of Mina the Hollower into an app for your iPhone or iPad. Up to 120 fps, Steam Cloud saves, touch buttons and picture filters. No jailbreak. Free and open source.">
+<meta property="og:title" content="Mina the Hollower on iPhone (unofficial)">
+<meta property="og:description" content="Turn your own Steam copy into an app. The Mac version's own program, on your phone, at up to 120 fps.">
+<meta property="og:image" content="https://alexanderson2209.github.io/mina-ios/images/game.jpg">
+<meta property="og:url" content="https://alexanderson2209.github.io/mina-ios/">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#0f2733">
+<link rel="icon" href="web/icon.svg" type="image/svg+xml">
+<link rel="preload" href="web/harbor.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="web/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+
+<header class="hero band">
+  <canvas id="sea" aria-hidden="true"></canvas>
+  <nav aria-label="Page">
+    <a class="name" href="#main">mina-ios</a>
+    <a href="#install">Install</a>
+    <a href="#limits">Limits</a>
+    <a href="#story">Story</a>
+    <a href="https://github.com/alexanderson2209/mina-ios">GitHub</a>
+  </nav>
+  <div class="split" id="main">
+    <div class="intro">
+      <h1>Mina the Hollower on your iPhone</h1>
+      <p class="lead">Turn your own Steam copy into an app for iPhone or iPad. The Mac version’s own program runs right on the device, at up to 120 fps. No emulation, no streaming, no jailbreak.</p>
+      <p class="actions">
+        <a class="button" href="#install">Make your app</a>
+        <a class="button quiet" href="https://github.com/alexanderson2209/mina-ios">See the code</a>
+      </p>
+      <p class="small">An unofficial fan project, free and open source. You need to own the game, and the download has no game files in it.</p>
+    </div>
+    <figure class="phone-figure">
+      <div class="phone"><div class="glass compare" data-left="ship" data-right="ship" data-filter="crt" data-at="50">
+        <img src="web/ship.png" width="256" height="180" alt="The game on an open iPhone Duo: Mina and the crew on the deck of a ship">
+        <canvas aria-hidden="true"></canvas>
+        <span class="tag left">Off</span><span class="tag right" id="chosen">CRT</span>
+        <span class="line" aria-hidden="true"></span>
+        <input type="range" min="0" max="100" value="50" id="hero-split" aria-label="Move the line between the picture without and with the filter">
+      </div></div>
+      <figcaption>
+        <div class="choices" role="group" aria-label="Picture filter">
+          <button type="button" data-filter="crt" aria-pressed="true">CRT</button>
+          <button type="button" data-filter="hd" aria-pressed="false">HD</button>
+          <button type="button" data-filter="lcd" aria-pressed="false">LCD</button>
+        </div>
+        <p>Pick a filter and drag the line. This is the app’s own filter code, running in your browser.</p>
+      </figcaption>
+    </figure>
+  </div>
+</header>
+
+<main>
+<section class="figures band wave" aria-label="In numbers">
+  <dl>
+    <div><dt>frames a second, with every filter</dt><dd>120</dd></div>
+    <div><dt>from a button press to the picture, at 120 fps</dt><dd>35<small>ms</small></dd></div>
+    <div><dt>of the game’s instructions changed</dt><dd>27</dd></div>
+    <div><dt>game files in the download</dt><dd>0</dd></div>
+  </dl>
+  <p class="small">Measured on an iPhone Duo with iOS 27.3. The button time is the middle of 30 presses in the menu, without the delay of a Bluetooth controller.</p>
+</section>
+
+<section class="world band">
+  <div class="split wide-left">
+    <figure>
+      <div class="glass flat compare" data-left="before" data-right="docks" data-at="50">
+        <img src="web/docks.png" width="256" height="180" alt="The Blighted Docks, filling the whole screen" loading="lazy">
+        <canvas aria-hidden="true"></canvas>
+        <span class="tag left">16:9</span><span class="tag right">This port</span>
+        <span class="line" aria-hidden="true"></span>
+        <input type="range" min="0" max="100" value="50" id="world-split" aria-label="Move the line between the 16:9 picture and this port">
+      </div>
+      <figcaption class="small">The left side is recreated from pictures of the game.</figcaption>
+    </figure>
+    <div>
+      <h2>The world fills the screen</h2>
+      <p>The game is made for wide screens, so an open iPhone Duo or an iPad would show black bars. This port draws as many rows as fit: 180 instead of 144 on the open Duo.</p>
+      <p>The status bar lies on top of the world and stays clear of the round corners. Fold the phone or turn it, and the picture follows.</p>
+    </div>
+  </div>
+</section>
+
+<section class="play band wave">
+  <h2>Made for playing on the go</h2>
+  <div class="split">
+    <ul class="features">
+      <li><h3>Your save travels</h3><p>Sign in to Steam Cloud and carry on where you left off. It never deletes a save, and it asks you if both sides changed. Signing in is optional.</p></li>
+      <li><h3>Touch or controller</h3><p>Touch buttons appear when no controller is connected. With one, the game shows the right button prompts.</p></li>
+      <li><h3>Pauses when you leave</h3><p>Switch to another app and the game stops drawing at once, so it doesn’t use up your battery in the background.</p></li>
+      <li><h3>Steady memory</h3><p>Two memory leaks in the game are fixed. One of them would have ended it after about 35 minutes.</p></li>
+    </ul>
+    <figure><img class="flat" src="images/touch-controls.jpg" width="1400" height="985" loading="lazy" alt="The game with touch buttons: a stick on the left, A, B, X and Y on the right"></figure>
+  </div>
+</section>
+
+<section class="looks band">
+  <h2>Three looks, up close</h2>
+  <p class="lead">Switch them in the game, under Options, Video, Filter.</p>
+  <ul class="closeups">
+    <li><canvas data-close="off" role="img" aria-label="Mina up close, without a filter"></canvas><h3>Off</h3><p>The game’s own square pixels</p></li>
+    <li><canvas data-close="crt" role="img" aria-label="Mina up close, with the CRT filter"></canvas><h3>CRT</h3><p>Glowing lines and color stripes, like an old TV</p></li>
+    <li><canvas data-close="hd" role="img" aria-label="Mina up close, with the HD filter"></canvas><h3>HD</h3><p>Round and slanted shapes become smooth</p></li>
+    <li><canvas data-close="lcd" role="img" aria-label="Mina up close, with the LCD filter"></canvas><h3>LCD</h3><p>A fine grid, like an old handheld</p></li>
+  </ul>
+</section>
+
+<section class="install band wave" id="install">
+  <h2>Make your own app</h2>
+  <p class="lead">You need the game on Steam, a device with iOS 17 or later, and an Apple ID. A small script does the converting. It has no game files; it uses your copy.</p>
+  <div class="tabs" role="tablist" aria-label="Your computer">
+    <button type="button" role="tab" id="tab-windows" aria-controls="windows">Windows</button>
+    <button type="button" role="tab" id="tab-mac" aria-controls="mac">Mac</button>
+    <button type="button" role="tab" id="tab-linux" aria-controls="linux">Linux</button>
+  </div>
+
+  <div class="panel" role="tabpanel" id="windows" aria-labelledby="tab-windows">
+    <ol>
+      <li><h3>Get ready</h3><p>Install <a href="https://www.python.org/downloads/">Python</a>. Download <a href="https://github.com/alexanderson2209/mina-ios/releases/latest">mina-ipa.zip</a> and unpack it with Extract All.</p></li>
+      <li><h3>Run the script</h3><p>Open the folder in Terminal and run:</p><pre><code>py make_ipa.py</code></pre></li>
+      <li><h3>Scan the code</h3><p>Your Steam app approves the sign-in. The script then gets the Mac version of your game and writes <b>Mina.ipa</b>.</p></li>
+      <li><h3>Sign and install</h3><p>Use a signing tool such as <a href="https://github.com/nab138/iloader">iloader</a>, <a href="https://sideloadly.io">Sideloadly</a> or <a href="https://github.com/claration/Feather">Feather</a>.</p></li>
+    </ol>
+    <p class="status"><b>The script was tried on Windows 11.</b> Installing works with Feather. iloader and Sideloadly haven’t been tried yet.</p>
+    <p><a class="button" href="https://github.com/alexanderson2209/mina-ios/blob/main/docs/install.md#windows">Full guide for Windows</a></p>
+  </div>
+
+  <div class="panel" role="tabpanel" id="mac" aria-labelledby="tab-mac">
+    <ol>
+      <li><h3>Get ready</h3><p>Sign in to Xcode with your Apple ID. Connect your device with a cable and turn on Developer Mode.</p></li>
+      <li><h3>Get the script</h3><p>Download <a href="https://github.com/alexanderson2209/mina-ios/releases/latest">mina-ipa.zip</a>, unpack it, and open the folder in Terminal.</p></li>
+      <li><h3>Run it</h3><p>It converts your copy, signs it and installs it:</p><pre><code>python3 make_ipa.py <span>--install</span></code></pre></li>
+      <li><h3>No Xcode?</h3><p>Make <b>Mina.ipa</b> and install it with a signing tool:</p><pre><code>python3 make_ipa.py <span>--ipa</span></code></pre></li>
+    </ol>
+    <p class="status"><b>Tried on a Mac</b> with a paid developer account: with Xcode, and with Feather.</p>
+    <p><a class="button" href="https://github.com/alexanderson2209/mina-ios/blob/main/docs/install.md#mac">Full guide for Mac</a></p>
+  </div>
+
+  <div class="panel" role="tabpanel" id="linux" aria-labelledby="tab-linux">
+    <ol>
+      <li><h3>Get ready</h3><p>You need Python 3.9 or later. Download <a href="https://github.com/alexanderson2209/mina-ios/releases/latest">mina-ipa.zip</a> and unpack it.</p></li>
+      <li><h3>Run the script</h3><p>In the unpacked folder:</p><pre><code>python3 make_ipa.py</code></pre></li>
+      <li><h3>Scan the code</h3><p>Your Steam app approves the sign-in. The script then gets the Mac version of your game and writes <b>Mina.ipa</b>.</p></li>
+      <li><h3>Sign and install</h3><p>Use a signing tool such as <a href="https://github.com/nab138/iloader">iloader</a>, or <a href="https://github.com/claration/Feather">Feather</a> on the device.</p></li>
+    </ol>
+    <p class="status"><b>Nobody has run it on Linux yet.</b> It should work. If you try it, please <a href="https://github.com/alexanderson2209/mina-ios/issues">tell us how it went</a>.</p>
+    <p><a class="button" href="https://github.com/alexanderson2209/mina-ios/blob/main/docs/install.md#linux">Full guide for Linux</a></p>
+  </div>
+</section>
+
+<section class="limits band" id="limits">
+  <h2>Good to know before you start</h2>
+  <ul>
+    <li><h3>One device tried</h3><p>An iPhone Duo with iOS 27.3. An iPad should work, but nobody has tried it. The game needs about 1.5 GB of memory, which may be too much for older devices.</p></li>
+    <li><h3>Seven days</h3><p>With a free Apple ID you install it again every week. With a paid developer account it lasts about a year.</p></li>
+    <li><h3>One version</h3><p>It’s made for Steam build 24161969. Updates of the game have to wait for this project. GOG isn’t supported.</p></li>
+    <li><h3>Only cloud saves</h3><p>Other Steam features don’t work: no achievements, no overlay, no play time.</p></li>
+    <li><h3>Bars on long iPhones</h3><p>The picture gets taller, not wider. Long iPhones keep bars at the left and right.</p></li>
+    <li><h3>Some corners unseen</h3><p>Not every boss room, map and conversation has been checked with the taller picture. There’s no rumble.</p></li>
+  </ul>
+  <p><a href="https://github.com/alexanderson2209/mina-ios/blob/main/docs/port.md">Everything this port changes, with benefits and drawbacks</a></p>
+</section>
+
+<section class="story band" id="story">
+  <h2>From Mac to iPhone in five hours</h2>
+  <p class="lead">There was no source code. A Mac and an iPhone run the same kind of program, so the game was relabelled for iOS, and 12 small libraries answer the questions it would ask a Mac.</p>
+  <ol class="timeline">
+    <li style="--at:0.0"><b>0:00</b> Reading the game’s code</li>
+    <li style="--at:13.7"><b>0:40</b> It runs at 60 fps</li>
+    <li style="--at:26.4"><b>1:17</b> The controller works</li>
+    <li style="--at:43.2"><b>2:06</b> Touch buttons and full screen</li>
+    <li style="--at:59.2"><b>2:53</b> First save in Steam Cloud</li>
+    <li style="--at:100.0"><b>4:52</b> The script works on Windows</li>
+  </ol>
+  <p class="small">Hours and minutes since the first message on 25 December 2026, without the research before it. 120 fps and the filters came the next day.</p>
+  <p>It was made by a player and Claude Code, and the whole story is written down, wrong turns included. <a href="https://github.com/alexanderson2209/mina-ios/blob/main/docs/journey.md">Read how it was made</a>, or <a href="https://github.com/alexanderson2209/mina-ios/blob/main/docs/build.md">build it from source</a>.</p>
+</section>
+</main>
+
+<footer class="band">
+  <div>
+    <p><b>Built on</b> <a href="https://github.com/zorrobyte/macos-on-ios-public">macos-on-ios</a> by Ross Fisher and <a href="https://github.com/Neeeser/hades2-ios">hades2-ios</a> by pythontyphon. Ideas came from the <a href="https://github.com/TLin-Y/SteamAnyAspectRatioMods">Any Aspect Ratio</a> mod by TLin-Y and the <a href="https://www.nexusmods.com/minathehollower/mods/1">filter mods</a> by BonusJZ. <a href="https://github.com/alexanderson2209/mina-ios#credits-and-license">All credits</a></p>
+    <p>The code is under the <a href="https://github.com/alexanderson2209/mina-ios/blob/main/LICENSE">MIT license</a>.</p>
+  </div>
+  <p>Unofficial. Not made or supported by Yacht Club Games, Valve or Apple. Mina the Hollower and the pictures of it belong to Yacht Club Games. All names and trademarks belong to their owners. Please don’t share the finished app: it contains your copy of the game.</p>
+</footer>
+<script type="module" src="web/app.js"></script>
+</body>
+</html>

@@ -7,7 +7,7 @@ description: Checks that nothing private or belonging to the game leaves this Ma
 
 `CLAUDE.md` says what may be shared. In short: our own scripts, docs, shims and the zip may; the game, anything made from it, secrets and personal details may not. An upload can't be taken back, and git keeps what was deleted, so the check comes before the commit, not after.
 
-Share only when the user asked for that upload. A request to commit isn't one to push, and a push to the private repository isn't permission to publish.
+Share only when the user asked for that upload. A request to commit isn't one to push, and a push isn't permission for a new release.
 
 ## Steps
 
@@ -35,8 +35,8 @@ Share only when the user asked for that upload. A request to commit isn't one to
 
 A finding in the user's own words, such as a name they want to publish, is their decision.
 
-## Before going public for the first time
+## The repository is public
 
-These are still open: the user's decision about the pictures of the game in `docs/images/`, a release with the zip (the guides link to the latest one), and trying the script on Linux (`docs/plan.md`, milestone 9). Changing the visibility is the user's step, or yours only after they said so for this repository.
+Since 2026-12-26 every push is seen by everyone at once, and pushes to `docs/` change the page at https://alexanderson2209.github.io/mina-ios/ too. So the check comes before each push, not only before a release. The user decided to publish the pictures of the game in `docs/images/` and `docs/web/`. That covers those pictures; ask before adding others.
 
 `PRIVATE_WORDS="word one,word two"` in `.env` adds words to search for, such as an account name or an email address. `.env` itself is never shared.

@@ -6,6 +6,7 @@
 #        phone.sh shot FILE.png       picture of the screen in use; only while the game runs
 #        phone.sh press BUTTON...     game buttons, needs a run started with PAD_TEST=live
 #        phone.sh hold SECONDS BUTTON...  the same, kept down together, e.g. to walk
+#        phone.sh lag down.up.60      input lag: presses down 30 times at 60 fps, up undoes each; needs LAG_TEST=1. About 50 seconds
 #        phone.sh stats [LOG]         frame rate, memory and heat from the newest log, or from LOG
 set -euo pipefail
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../../../../scripts/lib.sh"
@@ -63,6 +64,26 @@ case "${1:-}" in
     sleep "$secs"
     for b in "$@"; do ask notification post --name "shim.pad.$b.release" || die "$b may still be held; relaunch the game"; done
     echo "held $* for about $secs s" ;;
+  lag)
+    [ $# = 2 ] || die "usage: phone.sh lag BUTTON.BACK.FPS, e.g. down.up.60 or right.left.120"
+    log="$BUILD_DIR/$BUNDLE_ID.console.log"
+    grep -q 'SHIM LAG ready' "$log" 2>/dev/null || die "the game wasn't started with LAG_TEST=1"
+    before="$(grep -c "SHIM LAG end $2" "$log" || true)"
+    ask notification post --name "shim.lag.$2" || die "couldn't start it"
+    for _ in $(seq 70); do [ "$(grep -c "SHIM LAG end $2" "$log" || true)" = "$before" ] || break; sleep 1; done
+    python3 -I - "$log" "$2" <<'PY'
+import re, sys
+lines = open(sys.argv[1], errors="replace").read().split(f"SHIM LAG start {sys.argv[2]}")
+if len(lines) < 2 or "SHIM LAG end" not in lines[-1]: sys.exit("the test didn't finish")
+rows = [(kind, *map(float, v)) for kind, *v in re.findall(r"SHIM LAG \S+ (press|none) read=(\S+) sent=(\S+) shown=(\S+)", lines[-1])]
+press, none = [r[1:] for r in rows if r[0] == "press"], [r for r in rows if r[0] == "none"]
+seen = [r for r in press if min(r) > 0]
+print(f"{sys.argv[2]}: {len(seen)} of {len(press)} presses seen on the screen, {sum(r[2] > 0 for r in none)} false alarms in {len(none)}")
+for i, what in enumerate(("game read it", "picture handed over", "on the screen")):
+    v = sorted(r[i] for r in seen)
+    if v: print(f"  {what:20} middle {v[len(v) // 2]:5.1f} ms, most between {v[len(v) // 10]:.1f} and {v[-1 - len(v) // 10]:.1f}")
+PY
+    ;;
   stats)
     log="${2:-$(ls -t "$ROOT"/logs/*.log 2>/dev/null | head -1)}"
     [ -f "$log" ] || die "no log"
@@ -83,5 +104,5 @@ if drawing:
 print("heat:", ", ".join(dict.fromkeys(r["thermal"] for r in rows)))
 PY
     grep -E 'terminated due to|SHIM Metal .*FAILED|press dropped' "$log" | sort | uniq -c | head -5 || true ;;
-  *) sed -n '2,9p' "${BASH_SOURCE[0]}" | sed 's/^# //'; exit 2 ;;
+  *) sed -n '2,10p' "${BASH_SOURCE[0]}" | sed 's/^# //'; exit 2 ;;
 esac

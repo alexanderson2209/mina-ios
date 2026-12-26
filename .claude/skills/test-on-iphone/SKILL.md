@@ -30,6 +30,7 @@ Nothing in this project counts as fixed until it was seen on the phone. But the 
 | `FPS_TEST=120` | stands in for the game's Max FPS setting, without changing it |
 | `BACKGROUND_TEST=1` | keeps the app awake after it's left, so the log shows what still runs. Leave and return with `xcrun devicectl device process launch --device "$UDID"` and `com.apple.Preferences`, then the game's own ID |
 | `SAVE=copy` | the game plays on a throwaway copy of the save, with Steam Cloud off. Use it for every test that goes past the title screen |
+| `LAG_TEST=1` | lets `$P lag down.up.60` time button presses until the screen shows them. Use it with `SAVE=copy PAD_TEST=live`, in the pause menu, where nothing else moves |
 | `CLOUD=off`, `CLOUD=skip` | no Steam Cloud, or only no check before the game. Use one of them unless Steam Cloud is what you test |
 | `ROWS=144` | the game's own picture height instead of one that fits the screen. Needs a new build |
 | `HUD=1` | Apple's performance numbers on the screen |
@@ -47,6 +48,18 @@ Reaching real gameplay loads the save, and the game then writes to it, so use `S
 - Measure before and after the change with the same steps, and change one thing at a time. Two bugs can cause one symptom, so a fix that changes nothing may still be right (gap 6).
 - Screenshots are square, the screen isn't: its round corners can hide what a screenshot shows. The open Duo's have a radius of 165 pixels.
 - A test on the open screen says nothing about the closed one. `status` shows which is in use.
+
+## Measuring while the user plays
+
+`$P stats` needs a run started by `scripts/run.sh`. For a game the user opened themselves, listen to its log over the cable. This closes nothing:
+
+```sh
+. scripts/lib.sh; load_env
+idevicesyslog -u "$UDID" -p MinaTheHollower > <scratch folder>/x.txt & sleep 10; kill $!
+grep 'SHIM STATS' <scratch folder>/x.txt
+```
+
+Keep `-u` (other phones may be known to this Mac) and `-p` (the rest of the log is private). Keep it short: while it listens, the game looks for input about 70 times a second instead of 2000, so only `fps` and `mem` are right after the first line.
 
 ## Putting a save back
 

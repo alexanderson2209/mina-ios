@@ -9,6 +9,7 @@
 #import <UIKit/UIKit.h>
 #import <dlfcn.h>
 #import "ShimPad.h"
+#import "ShimLag.h"
 
 #define EXPORT __attribute__((visibility("default")))
 typedef int IOReturn_;
@@ -75,7 +76,7 @@ static ShimHIDManager *gManager;   // the one that asked to hear about devices
 static ShimPadState gTouch;        // on-screen buttons
 static GCController *gController;  // nil: none connected
 static BOOL gUIKitUp;
-static uint32_t gTestButtons;      // held by the SHIM_PAD_TEST script
+_Atomic uint32_t gTestButtons;     // held by the SHIM_PAD_TEST script or the lag test
 
 static ShimPadState ReadController(GCController *c) {
     GCExtendedGamepad *g = c.extendedGamepad;
@@ -305,6 +306,11 @@ EXPORT IOReturn_ IOHIDDeviceGetValue(CFTypeRef d, CFTypeRef element, CFTypeRef *
     static int reads, presses;
     if (!reads++) NSLog(@"SHIM HID: the game opened the pad and is reading it");
     if (e->page == kPageButton && now > e->value && presses++ < 20) NSLog(@"SHIM HID: the game read a press of button %d", e->index);
+    if (gLagTest && now != e->value) {
+        static const ShimPadButton hat[] = {ShimPadUp, ShimPadNone, ShimPadRight, ShimPadNone, ShimPadDown, ShimPadNone, ShimPadLeft, ShimPadNone};
+        if (e->page == kPageButton && now) ShimLagButtonRead(((__bridge ShimHIDDevice *)d)->model->buttons[e->index], gController);
+        if (e->usage == kUsageHat && now < 8) ShimLagButtonRead(hat[now], gController);
+    }
     e->value = now;
     *value = element;
     return kSuccess;

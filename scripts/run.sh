@@ -5,6 +5,7 @@
 #   HUD=1 shows Apple's performance numbers. RESIZE_TEST=1 changes the game's size every 4 seconds, RESIZE_TEST=2556x1179 once, to that many pixels.
 #   PAD_TEST="a@10,down@14" presses controller buttons at those seconds. ROWS=144 is the game's own picture height.
 #   FPS_TEST=120 stands in for the game's Max FPS setting. BACKGROUND_TEST=1 keeps the app awake after it's left, for its log.
+#   LAG_TEST=1 can time button presses, see converter/shim/overrides/IOKit_LagTest.m. Use it with SAVE=copy PAD_TEST=live.
 #   SAVE=copy lets the game use a throwaway copy of the save, so tests can play without changing the real one.
 #   CLOUD=off skips Steam Cloud, as the two tests above do; CLOUD=skip only its check before the game. CLOUD=tap:1 taps "Not now".
 set -euo pipefail

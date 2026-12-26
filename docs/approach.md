@@ -20,7 +20,7 @@ What it already handles that this game needs:
 - **Mac shaders.** Retries a rejected shader library with its platform flag changed.
 - **File paths.** The game still finds `Contents/Resources` where it expects it.
 
-What it doesn't have is in `known-gaps.md`. It has only been reported working on an iPad, so expect phone-specific problems.
+What it lacked for this game is in `known-gaps.md`, with our additions. Before this project it had only been reported working on an iPad.
 
 ## Second reference: hades2-ios
 
@@ -38,9 +38,9 @@ What it doesn't have is in `known-gaps.md`. It has only been reported working on
 | [MachBox](https://github.com/fwordnvidia/MachBox) | A ready-made app that runs Mac games on the phone | Very new, and not audited. Don't give it a Steam login. Useful as a comparison: it has audio and OpenGL shims that macos-on-ios lacks |
 | Ask Yacht Club Games for an iOS version | Always worth doing | Out of our hands |
 
-## Faster installs, once it boots
+## Faster installs
 
-Each install copies the full 870 MB of data. After the first successful launch, the data can be pushed once and left out of the app:
+Not tried with this game. Each install copies the full 870 MB of data. After the first successful launch, the data can be pushed once and left out of the app:
 
 ```sh
 CONVERT_ARGS="--exclude Resources/data --redirect /Resources/data=Documents/data" scripts/run.sh

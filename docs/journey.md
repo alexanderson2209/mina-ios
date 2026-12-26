@@ -1,6 +1,6 @@
 # How this app was made
 
-On 25 December 2026, the Mac version of Mina the Hollower was made to run on an iPhone Duo without its source code. This is how that went, wrong turns included. It's for developers and AI agents who want to understand the project, continue it, or try the same with another game.
+On 25 and 26 December 2026, the Mac version of Mina the Hollower was made to run on an iPhone Duo without its source code. This is how that went, wrong turns included. It's for developers and AI agents who want to understand the project, continue it, or try the same with another game.
 
 Two parties did the work. **The user** owns the game and the phone, made the decisions, and tested by hand, eye and ear. **Claude** (Claude Code with Opus 5.6) read the code, wrote the changes and ran the tests. "We" means both.
 
@@ -8,7 +8,7 @@ This file tells the story. For exact facts, use [known-gaps.md](known-gaps.md) (
 
 ## The short version
 
-- The game runs at 60 fps with picture, sound, controllers, touch controls, saves and Steam Cloud. It fills the Duo's open screen.
+- The game runs at 60 or 120 fps with picture, sound, controllers, touch controls, saves and Steam Cloud. It fills the Duo's open screen and has optional CRT, HD and LCD filters.
 - Nothing was recompiled or emulated. The Mac program already contains the kind of code an iPhone runs. It was relabelled for iOS, and the Mac-only system libraries it asks for were replaced with small libraries of our own, called **shims**.
 - Ten short patches change the game's own program: one fixes a memory leak, one skips a message, eight make the picture taller.
 - A Python script lets other owners make the app from their own copy on Windows or a Mac. It contains no game files.
@@ -153,6 +153,18 @@ The project's first rule was not to share anything. The user changed it: our own
 
 The last test ran on the user's Windows PC, with a second Claude session there following written instructions. It took 87 seconds, but the fingerprint of the result didn't match the Mac's. The difference was four icon files: identical pixels, compressed by a different version of the same library. Expecting identical files was the mistake, not the app.
 
+### 9. The second day
+
+With the game playable, the rest was comfort.
+
+**Pausing and 120 fps.** The game now stops drawing when you leave it. iOS keeps the screen at 60 Hz unless an app asks for more, so a shim now asks when the game's own Max FPS setting is higher.
+
+**Input lag.** The user wanted to know how long a press takes to show. We pressed buttons at random moments and timed the first picture that changed: 74 ms at 60 fps, 35 ms at 120. Letting fewer pictures wait for the screen sounded like an easy gain, but it halved the frame rate and made the lag worse. Then 90 real presses suggested that the user's Bluetooth controller only reports about 27 times a second, which costs more than anything left to gain in the game.
+
+**Filters.** The user asked for three looks they knew from mods by BonusJZ. We wrote our own, as a last step between the game's picture and the screen. They needed a switch inside the game, and the video menu had a line for the window's border, which means nothing on a phone. A shim took it over without another patch.
+
+One bug remained. The chosen filter was sometimes forgotten when the game was closed right after choosing. The first explanation, that iOS stores settings a little later, led to a one-line fix that didn't work. A test that closed the game one second after each choice showed that. The choice now has a small file of its own, which passed the same test.
+
 ## What we learned
 
 1. **Test the riskiest assumption first, as cheaply as possible.** The stand-in app and the "does iOS run this?" test each took minutes and decided what to build.
@@ -197,6 +209,7 @@ This is advice from one game, not a tested recipe.
 | [convert_app.py](../converter/tools/convert_app.py) | The converter, on a Mac |
 | [macho.py](../converter/tools/macho.py) | The same changes to program files in plain Python |
 | [scripts/run.sh](../scripts/run.sh), [lib.sh](../scripts/lib.sh) | Build, install and launch; the ten patches, explained |
+| [AppKit_Filters.m](../converter/shim/overrides/AppKit_Filters.m) | The filters' switch in the game's menu; the looks are in `AppKit_FilterShaders.m` |
 | [ipa](../ipa) | The script for other people, its guide and its tests |
 | [CLAUDE.md](../CLAUDE.md) | The project's rules. AI agents should read this first |
 
@@ -205,12 +218,13 @@ This is advice from one game, not a tested recipe.
 - Any device other than one iPhone Duo (iPhone19,4, iOS 27.3.1)
 - An hour of play in one go. The longest stretch measured was six minutes
 - Touch controls with real thumbs
-- Steam Cloud when leaving without quitting, and bringing a save to another device
+- Every boss room, conversation and map with the taller picture
+- Bringing a save from Steam Cloud to a computer
 - The script on Linux, and signing tools other than Feather
 - Any game version other than Steam build 24161969. The script refuses others, including GOG's
 
 ## Credits and limits
 
-This stands on other people's work. The converter is macos-on-ios by Ross Fisher, and parts of the audio and Steam code are adapted from hades2-ios by pythontyphon, both under the MIT license. The checks around an upload follow Tolkara (MIT). PortMaster and mina-recomp supplied facts about the game, but no code. [sources.md](sources.md) lists the versions used at the start.
+This stands on other people's work. The converter is macos-on-ios by Ross Fisher, and parts of the audio and Steam code are adapted from hades2-ios by pythontyphon, both under the MIT license. The checks around an upload follow Tolkara (MIT), and the HD filter uses ideas from Hyllian's xBR. The full-screen world behind the status bar and the centered small rooms were ideas from TLin-Y's Any Aspect Ratio mod, and the three filters from BonusJZ's mods. The code for both is ours. PortMaster and mina-recomp supplied facts about the game, but no code. [sources.md](sources.md) lists the versions used at the start.
 
 The project is unofficial and has no connection to Yacht Club Games, Valve or Apple. It contains no game files, and everyone needs their own copy of the game. A finished app contains that copy, so it must not be shared.

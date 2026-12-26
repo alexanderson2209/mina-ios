@@ -1,4 +1,6 @@
-# What will probably break
+# Known gaps: what broke, or might
+
+Every problem we expected or met, with its cause and fix. It began as a list of predictions, and most of them are solved now. For a summary without the technical part, see [port.md](port.md).
 
 Worked out by comparing the converter (macos-on-ios `c2562a3`), SDL2 2.32.10 and the other ports of this game. Predictions unless marked **Seen**. The game has SDL2 2.30 or later, exact version unknown, so line numbers may be slightly off.
 
@@ -126,7 +128,7 @@ Checked against our own copy of the game on 25 December 2026 by reading its code
 
 ## 10. An app for people without this project
 
-For milestone 9. `ipa/make_ipa.py` turns the person's own copy of the game into an app, with Python alone. `--ipa` makes an unsigned `Mina.ipa`, on any system. `--install` signs it and installs it on the connected device, on a Mac with Xcode; without either it asks, where there is a choice. `scripts/pack.sh` packs it with our libraries, ready-made, into a 216 KB zip without game files.
+For milestone 9. `ipa/make_ipa.py` turns the person's own copy of the game into an app, with Python alone. `--ipa` makes an unsigned `Mina.ipa`, on any system. `--install` signs it and installs it on the connected device, on a Mac with Xcode; without either it asks, where there is a choice. `scripts/pack.sh` packs it with our libraries, ready-made, into a zip of about 250 KB without game files.
 
 - Only two files need converting: `MinaTheHollower` and `libsteam_api.dylib`. The rest of the game is copied as it is. `convert_app.py --recipe` writes down what it changes in them, and `converter/tools/macho.py` repeats it without Apple's tools.
 - **Only for one version of the game** (Steam build 24161969). Every file is checked, and anything else is refused, because the patches and our libraries fit that build. After a game update: run `scripts/pack.sh` again and test. The GOG version hasn't been looked at and will be refused.
@@ -137,7 +139,7 @@ For milestone 9. `ipa/make_ipa.py` turns the person's own copy of the game into 
 - DepotDownloader seems to make files at full size before filling them ("Pre-allocating" is in the program), so a stopped download can look complete. The script only trusts a download that finished, and checks the contents while packing.
 - **Seen:** apps made on different computers can differ in the four icon files and in the size of the `.ipa`, because newer Pythons on Windows compress with zlib-ng. The pixels and all other files are identical, so compare contents, not the `.ipa` itself.
 - **Feather** (2.10.1; the user signs with it). From its source (GPL, facts only): it signs every program file it finds in the app, so also `Mac/Contents/MacOS/libsteam_api.dylib`, and changes nothing else unless asked. "Support Liquid Glass" changes the SDK version in the program files, so leave it off. It copies, unpacks, signs and packs the app again, which needs about 4 GB (estimated). **Seen on the iPhone:** it imports, signs and installs `Mina.ipa`, and the game plays with sound. It added a suffix to the id (`local.mina-ios.5A83-A`), so an update has to be signed with that same id to keep its save.
-- `--install` does what `scripts/run.sh` does, without `.env` or `xcodegen`: Xcode gets the profile by building an empty app, then `codesign` and `devicectl`. It takes the only device on a cable and otherwise asks; it also asks if there are certificates of several teams (this Mac has three). The id is `com.<team>.minaipa`. **Seen on the iPhone:** 32 seconds from the Steam copy to the installed app.
+- `--install` does what `scripts/run.sh` does, without `.env` or `xcodegen`: Xcode gets the profile by building an empty app, then `codesign` and `devicectl`. It takes the only device on a cable and otherwise asks; it also asks if there are certificates of several teams. The id is `com.<team>.minaipa`. **Seen on the iPhone:** 32 seconds from the Steam copy to the installed app.
 - **Seen on the iPhone:** the app from `Mina.ipa`, signed with `codesign` and the wildcard profile instead of a signing tool, runs at 60 fps with 1,448 MB, next to the user's own copy.
 - Bundle id: `local.mina-ios`, which signing tools usually replace with one of their own. A different id means a separate app with its own save; Steam Cloud carries a save over.
 

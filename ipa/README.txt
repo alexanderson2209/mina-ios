@@ -6,10 +6,14 @@ This makes an app for your iPhone or iPad out of your own copy of Mina the Hollo
   - make Mina.ipa, an unsigned app that you install with a tool of your choice (Windows, Linux, Mac)
   - sign the app and install it on your iPhone or iPad right away (Mac with Xcode only)
 
-It isn't made or supported by
-Yacht Club Games or Valve. The download has no game files in it. You need:
+It isn't made or supported by Yacht Club Games, Valve or Apple. The download has no game files in it. The full guide, with
+every step for Windows, Mac and Linux and what to do when something fails, is at
 
-  - Mina the Hollower on Steam
+  https://github.com/alexanderson2209/mina-ios/blob/main/docs/install.md
+
+You need:
+
+  - Mina the Hollower on Steam (the GOG version isn't supported)
   - a computer with Windows, Linux or macOS, about 2.5 GB of free space, and Python 3.9 or later (python.org)
   - an iPhone or iPad with iOS 17 or later. So far only an iPhone Duo with iOS 27 has been tried. The game needs about
     1.5 GB of memory, so older devices may close it
@@ -65,7 +69,10 @@ Yacht Club Games or Valve. The download has no game files in it. You need:
 Good to know
 
   - Your save can be kept in Steam Cloud. The app offers this when it starts.
+  - In the game, Options > Video has Max FPS (60 or 120) and Filter (Off, CRT, HD, LCD).
+  - Deleting the app deletes its save.
+  - Nobody has tried the script on Linux yet. Please report how it goes.
   - After an update of the game this script may say that the version is different. It then needs an update too.
   - Mina.ipa contains your copy of the game. Please don't share it.
-  - This uses macos-on-ios by Ross Fisher and code adapted from hades2-ios by pythontyphon. Both are under the MIT
-    license; see LICENSE.txt and LICENSE-hades2-ios.txt.
+  - This is under the MIT license (LICENSE.txt). So are macos-on-ios by Ross Fisher and hades2-ios by pythontyphon,
+    whose code it uses (LICENSE-macos-on-ios.txt, LICENSE-hades2-ios.txt).

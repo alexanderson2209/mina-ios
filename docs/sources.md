@@ -11,6 +11,8 @@ Checked 25 December 2026. `setup.sh` downloads the exact versions below.
 | [mina-recomp](https://github.com/HenryKun55/mina-recomp) | Facts about the program | `5d54a952d4db6ae93b263fd7491af186fbba6782` | No license file: read only |
 | [PortMaster, ports/mina](https://github.com/PortsMaster/PortMaster-New/tree/main/ports/mina) | Memory leak, shaders, Steam and GOG steps | `5b5463bcd5089e12dd44922de8a2c34b37bf37c5` | Machismo parts GPL v3: read only |
 | [SDL2](https://github.com/libsdl-org/SDL/tree/release-2.32.10) | Comparing Mac calls with the shim | `5d249570393f7a37e037abf22cd6012a4cc56a71` (2.32.10) | zlib |
+| [Tolkara](https://github.com/tolkara/tolkara) | How it checks an upload to Steam Cloud | not downloaded | MIT |
+| [DepotDownloader](https://github.com/SteamRE/DepotDownloader) | Downloads the game for the script. Not included, fetched from its own page | 3.4.0 | GPL-2.0 |
 | [MachPad](https://github.com/JUNQINGV587/MachPad) | Alternative, not downloaded | `35f7bf46cf0a57589ccd8d1fefd4e0ba9106f0f6` | MIT |
 | [MachBox](https://github.com/fwordnvidia/MachBox) | Alternative, not downloaded | `ba5a7b614f11c190d7fcfff51cffebd7e7ebecf7` | Mixed, GPL v3 and MIT |
 

@@ -37,6 +37,6 @@ A finding in the user's own words, such as a name they want to publish, is their
 
 ## Before going public for the first time
 
-These are still open: a license for our own code, a release with the zip, and trying the script on Linux (`docs/plan.md`, milestone 9). Changing the visibility is the user's step, or yours only after they said so for this repository.
+These are still open: the user's decision about the pictures of the game in `docs/images/`, a release with the zip (the guides link to the latest one), and trying the script on Linux (`docs/plan.md`, milestone 9). Changing the visibility is the user's step, or yours only after they said so for this repository.
 
 `PRIVATE_WORDS="word one,word two"` in `.env` adds words to search for, such as an account name or an email address. `.env` itself is never shared.

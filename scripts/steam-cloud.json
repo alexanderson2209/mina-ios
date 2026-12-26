@@ -1,0 +1,14 @@
+{
+  "app": 1875580,
+  "game": "Mina the Hollower",
+  "folder": "Library/Application Support/Yacht Club Games/Mina the Hollower",
+  "files": [
+    "saveData.yc",
+    "saveData.bak.yc"
+  ],
+  "ignored": [
+    "input.yc"
+  ],
+  "starts": "[YCD Version",
+  "ends": "};\n"
+}

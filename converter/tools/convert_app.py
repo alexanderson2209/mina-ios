@@ -13,7 +13,7 @@ usage: convert_app.py <Mac.app> <out.app> <bundle-id> [--profile P] [--identity 
    library's shim and replaces generated stubs (AppKit.m is the UIKit-backed AppKit).
 4. Writes Info.plist (Mac keys + iOS keys), signs everything.
 """
-import glob, argparse, os, plistlib, re, shutil, subprocess, sys
+import argparse, glob, hashlib, json, os, plistlib, re, shutil, subprocess, sys
 from collections import defaultdict
 
 MAC_ROOT = "Mac"
@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHIM_DIR = os.path.join(HERE, "..", "shim")
 sys.path.insert(0, HERE)
 import gap  # noqa: E402
-from macho import align_string_pool
+from macho import align_string_pool, patch_instruction
 
 SDK = gap.SDK
 MACHO_MAGICS = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"}
@@ -192,6 +192,51 @@ def hasattr_foundation(cls):
     return cls in ("NSObject", "NSProxy")
 
 
+CONTROLLER_BUTTONS = "up down left right a b x y lb rb lt rt ls rs start back".split()
+
+
+def controller_keys(spec):
+    """"a=49,start=36" -> {"a": 49, "start": 36}"""
+    keys = {}
+    for part in spec.split(","):
+        name, _, code = part.partition("=")
+        if name not in CONTROLLER_BUTTONS or not code.isdigit() or int(code) > 127:
+            raise argparse.ArgumentTypeError(f"{part!r}: expected BUTTON=KEYCODE, buttons: {' '.join(CONTROLLER_BUTTONS)}")
+        keys[name] = int(code)
+    return keys
+
+
+def function_patch(spec):
+    """"_symbol=370800e8:d503201f" -> ("_symbol", [0x370800e8], [0xd503201f])
+
+    OLD and NEW can be several instructions in a row, written together."""
+    m = re.fullmatch(r"([^=]+)=((?:[0-9a-fA-F]{8})+):((?:[0-9a-fA-F]{8})+)", spec)
+    if not m or len(m[2]) != len(m[3]):
+        raise argparse.ArgumentTypeError(f"{spec!r}: expected SYMBOL=OLD:NEW with 8-digit hex instructions, as many new as old")
+    return m[1], *([int(h[i:i + 8], 16) for i in range(0, len(h), 8)] for h in (m[2], m[3]))
+
+
+def app_icon(mac_app, mac_plist, background, out):
+    """Puts the Mac app's own icon in `out` as an iOS app icon and returns the Info.plist entries for it."""
+    name = mac_plist.get("CFBundleIconFile", "")
+    icns = os.path.join(mac_app, "Contents/Resources", name if name.endswith(".icns") else name + ".icns")
+    if not os.path.isfile(icns):
+        print("no .icns icon in the Mac app: iOS will show a placeholder")
+        return {}
+    catalog, partial = os.path.join(TMP, "Icon.xcassets"), os.path.join(TMP, "icon.plist")
+    icon_set = os.path.join(catalog, "AppIcon.appiconset")
+    shutil.rmtree(catalog, ignore_errors=True)
+    os.makedirs(icon_set)
+    info = {"author": "xcode", "version": 1}
+    image = {"filename": "icon.png", "idiom": "universal", "platform": "ios", "size": "1024x1024"}
+    json.dump({"info": info}, open(os.path.join(catalog, "Contents.json"), "w"))
+    json.dump({"images": [image], "info": info}, open(os.path.join(icon_set, "Contents.json"), "w"))
+    run("xcrun", "swift", os.path.join(HERE, "make_icon.swift"), icns, background, os.path.join(icon_set, "icon.png"))
+    run("xcrun", "actool", catalog, "--compile", out, "--platform", "iphoneos", "--minimum-deployment-target", "17.0",
+        "--target-device", "iphone", "--target-device", "ipad", "--app-icon", "AppIcon", "--output-partial-info-plist", partial)
+    return plistlib.load(open(partial, "rb"))
+
+
 def main():
     global TMP
     ap = argparse.ArgumentParser()
@@ -205,6 +250,14 @@ def main():
     ap.add_argument("--allow-network", action="store_true", help="don't block URL loading (blocked by default)")
     ap.add_argument("--no-controller-replay", action="store_true",
                     help="don't re-announce connected controllers after launch (it double-binds some games)")
+    ap.add_argument("--controller-keys", type=controller_keys, metavar="BUTTON=KEYCODE,...",
+                    help="send controller buttons as Mac virtual key codes, for games that can't see a controller on iOS")
+    ap.add_argument("--touch-controls", action="store_true", help="show on-screen buttons while no controller is connected")
+    ap.add_argument("--patch-function", type=function_patch, action="append", default=[], metavar="SYMBOL=OLD:NEW",
+                    help="replace instructions in a function of the main program; stops unless OLD is there exactly once")
+    ap.add_argument("--steam-cloud", metavar="FILE.json", help="keep saves in Steam Cloud; see ShimCloudConfig in shim/overrides/ShimCloud.h")
+    ap.add_argument("--icon-background", default="000000", metavar="RRGGBB",
+                    help="colour behind the Mac app's icon, since iOS icons can't be see-through (default black)")
     ap.add_argument("--no-metal-hud", action="store_true", help="don't show Apple's Metal performance HUD")
     ap.add_argument("--trace", action="append", default=[], metavar="CLASS.SELECTOR",
                     help="log calls to a game method (void, <= 4 args), e.g. GameView.mouseDown:")
@@ -218,6 +271,8 @@ def main():
     ap.add_argument("--entitlement", action="append", default=[], metavar="KEY",
                     help="extra boolean entitlement (needs a matching explicit-App-ID profile), e.g. "
                          "com.apple.developer.kernel.increased-memory-limit")
+    ap.add_argument("--recipe", metavar="FILE.plist",
+                    help="also write down the changes to the program files, for converting without a Mac (../ipa/make_ipa.py)")
     ap.add_argument("--redirect", action="append", default=[], metavar="PATH_PART=HOME_REL",
                     help="rewrite file paths containing PATH_PART to <home>/HOME_REL (e.g. /Resources/Packages=Documents/packages)")
     a = ap.parse_args()
@@ -258,6 +313,12 @@ def main():
         run("vtool", "-set-build-version", "ios", "17.0", "27.1", "-replace", "-output", m, m)
         if align_string_pool(m):  # before dependency analysis, which can't read misaligned files
             print(f"aligned LINKEDIT string pool: {os.path.relpath(m, out)}")
+
+    for symbol, old, new in a.patch_function:
+        try:
+            print(f"patched {symbol} at {patch_instruction(os.path.join(out, exe), symbol, old, new):#x}")
+        except ValueError as e:
+            sys.exit(f"--patch-function: {e}")
 
     # App libraries with a stand-in in shim/replace/<name>.m are rebuilt for iOS (none ship with this repo).
     for m in machos:
@@ -314,6 +375,7 @@ def main():
         open(src, "w").write(gen_stub_source(name, missing[p], {s: kinds[(p, s)] for s in missing[p]},
                                              hand[p][0]))
         srcs = [src] + overrides(name)
+        extra = ["-framework", "CoreImage", "-framework", "Security", "-lz"] if name == "AppKit" else []  # Steam Cloud
         cmd = ["xcrun", "-sdk", "iphoneos", "clang", "-fobjc-arc", "-target", "arm64-apple-ios17.0",
                "-dynamiclib", "-install_name", f"@rpath/libShim_{name}.dylib", "-Wno-incompatible-library-redeclaration",
                "-framework", "Foundation", "-framework", "UIKit", "-framework", "QuartzCore", "-framework", "CoreGraphics", "-framework", "Metal", "-framework", "GameController"]
@@ -327,11 +389,12 @@ def main():
                 cmd += ["-F" + SDK + os.path.dirname(t.split(".framework/")[0]), "-Wl,-reexport_framework," + lib_name(t)]
             else:
                 cmd += ["-Wl,-reexport_library," + SDK + re.sub(r"\.dylib$", ".tbd", t)]
-        run(*cmd, *srcs, "-o", dylib)
+        run(*cmd, *extra, *srcs, "-o", dylib)
         print(f"shim {name}: {len(missing[p])} stubs, re-exports {[target] + sorted(foreign[p] - {target})}")
 
     # Rewrite load commands
     main_exe = os.path.join(out, exe)
+    renamed = {}  # program file -> {library it asked for: what it asks for now}
     for m in machos:
         changes = []
         for dep in deps[m]:
@@ -355,9 +418,23 @@ def main():
         own = run("otool", "-D", m).splitlines()[1:]  # dylib id, if any
         if own and not own[0].startswith("/") and ios_path(own[0]) != own[0]:
             changes += ["-id", ios_path(own[0])]
+        if a.recipe and set(changes[::3]) - {"-change"}:
+            sys.exit(f"--recipe: can't describe the changes to {os.path.relpath(m, out)}")
+        renamed[m] = dict(zip(changes[1::3], changes[2::3]))
         if changes:
             run("install_name_tool", *changes, m)
         subprocess.run(["install_name_tool", "-add_rpath", "@executable_path/Frameworks", m], capture_output=True)
+
+    if a.recipe:  # no game data in it: checksums, library names and the patches given above
+        files = []
+        for m in machos:
+            rel = f"Contents/MacOS/{exe}" if m == main_exe else os.path.relpath(m, os.path.join(out, MAC_ROOT))
+            files.append({"path": rel, "program": m == main_exe,
+                          "sha256": hashlib.sha256(open(os.path.join(a.mac_app, rel), "rb").read()).hexdigest(),
+                          "minos": 17 << 16, "sdk": 27 << 16 | 1 << 8,
+                          "libraries": renamed[m],
+                          "patches": [{"function": f, "old": old, "new": new} for f, old, new in a.patch_function] if m == main_exe else []})
+        plistlib.dump({"files": files}, open(a.recipe, "wb"))
 
     # 4. Info.plist, profile, signing
     ios = plistlib.load(open(os.path.join(SHIM_DIR, "Info-ios.plist"), "rb"))
@@ -369,12 +446,21 @@ def main():
         plist.setdefault("GCSupportedGameControllers", [{"ProfileName": "ExtendedGamepad"}])
         plist.setdefault("GCSupportsControllerUserInteraction", True)
     plist.update(ios)
+    plist.update(app_icon(a.mac_app, mac_plist, a.icon_background, out))
     plist.update(CFBundleDisplayName=mac_plist.get("CFBundleDisplayName") or mac_plist.get("CFBundleName") or exe)
     plist.pop("SHIMShrinkReservations", None)
     plist.update(CFBundleExecutable=exe, CFBundleIdentifier=a.bundle_id, SHIMMacRoot=MAC_ROOT, SHIMBlockNetwork=not a.allow_network, SHIMBoundedReservations=a.bounded_reservations, MetalHudEnabled=not a.no_metal_hud, SHIMControllerReplay=not a.no_controller_replay,
                  SHIMPathRedirects=dict(r.split("=", 1) for r in a.redirect))
     if os.environ.get("SHIM_NO_EARLY_METAL"):  # experiment: skip the shim's startup Metal device
         plist["SHIMNoEarlyMetal"] = True
+    if a.controller_keys:
+        plist["SHIMControllerKeys"] = a.controller_keys
+    if a.touch_controls:
+        plist["SHIMTouchControls"] = True
+    if a.steam_cloud:
+        plist["SHIMSteamCloud"] = json.load(open(a.steam_cloud))
+        plist["UIApplicationShortcutItems"] = [{"UIApplicationShortcutItemType": "steam-cloud", "UIApplicationShortcutItemTitle": "Steam Cloud",
+                                                "UIApplicationShortcutItemIconSymbolName": "icloud"}]
     if a.trace:
         plist["SHIMTrace"] = a.trace
     if a.redirect_app_parent:

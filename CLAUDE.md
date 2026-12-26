@@ -48,7 +48,7 @@ Call something fixed only after seeing it on the device.
 - Never commit or upload game files, converted apps, saves, provisioning profiles or certificates. `.gitignore` covers the usual ones; check `git status` before committing.
 - Don't remove, fake or work around a Steam ownership or DRM check. If the Steam copy won't start without Steam, stop and tell the user. The GOG version is sold DRM-free and has a Mac build.
 - Keep the game's own `libsteam_api.dylib`; with no Steam client on the phone it should just report that Steam is unavailable. Don't swap in one that claims success.
-- The result is for the user's own devices: no App Store, TestFlight or sharing.
+- Our own work may be shared: the scripts, docs, shims and the zip from `scripts/pack.sh`. Never share or commit game files or code, artwork, `Mina.ipa` or any converted app, saves, logs, passwords, tokens, keys, certificates, provisioning profiles, `.env`, or personal details such as names, device IDs and team IDs. The only exception is the patch list's short instruction snippets (110 bytes in 10 places). They only mark where a change goes. Keep the licenses and credits of reused code, check the exact contents before every upload, and publish only when the user asks for that upload. Still no App Store or TestFlight.
 - Code reuse: `converter/` and `reference/hades2-ios` are MIT, so code can be adapted with credit. `reference/PortMaster-New/ports/mina` includes GPL parts, and `reference/mina-recomp` had no license file. Learn facts from those two, but don't copy their code.
 - The reference projects are third-party code nobody here has audited. Read a script before running it.
 

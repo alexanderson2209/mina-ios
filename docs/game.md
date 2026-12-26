@@ -37,13 +37,14 @@ From the call table in mina-recomp's `runtime/src/metal.c`. The Mac-only ones ma
 ## Steam
 
 - GOG's Mac build ships the same `libsteam_api.dylib` and is sold DRM-free, so that build runs without Steam too.
-- **Seen** on this Mac, 25 December 2026: with Steam quit, our Steam copy shows "Steam Not Found", says it will use local save data, then loads and plays. Expect the same message on the phone. It doesn't import `SteamAPI_RestartAppIfNecessary`.
-- Steam Cloud won't sync on the phone.
+- **Seen** on this Mac, 25 December 2026: with Steam quit, our Steam copy shows "Steam Not Found", says it will use local save data, then loads and plays. The phone showed the same message. It is only a notice: `MessagePromptManager::Update` switches to local saves first, and closing it leads to the same place as never showing it. `scripts/run.sh` now skips the display (`notice`); Steam is still reported as missing. It doesn't import `SteamAPI_RestartAppIfNecessary`.
+- Steam Cloud: the game's own sync needs a Steam client, so it does nothing on the phone. Our own sync does the work (gap 9).
+- **Predicted** from the game's code (`ycUserProfile::WriteSaveFile`): it stores `saveData.yc`, `saveData.bak.yc` and `input.yc` (button settings) in Steam Cloud under those bare names. `gamePrefs.yc` stays local. Check against Steam's list after the first upload from a computer.
 
 ## Saves
 
 - Windows saves are in `%APPDATA%\Yacht Club Games\Mina the Hollower` ([guide](https://tposegaming.com/how-to-save-in-mina-the-hollower/)).
-- **Seen** on this Mac: `~/Library/Application Support/Yacht Club Games/Mina the Hollower`. **Predicted:** the same path inside the app's container on the phone. Back up before copying anything.
+- **Seen** on this Mac: `~/Library/Application Support/Yacht Club Games/Mina the Hollower`. **Seen** on the iPhone: the same path inside the app's container, and the save loads after closing and reopening the game. It also survives reinstalling over the top. Deleting the app deletes it, so keep a copy (`devicectl device copy from`).
 
 ## Other ports of this same Mac program
 

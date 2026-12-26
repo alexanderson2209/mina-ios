@@ -1,0 +1,235 @@
+--- a/shim/overrides/AppKit.m
++++ b/shim/overrides/AppKit.m
+@@ -606,6 +606,10 @@
+ static NSEvent *gCurrentEvent;
+ static NSUInteger gPresentationOptions;
+ 
++@interface ShimSceneDelegate : UIResponder <UIWindowSceneDelegate>
++@property (nonatomic, strong) UIWindow *window;
++- (void)finishMacLaunch;
++@end
+ void ShimCloudBeforeGame(UIView *root);  // AppKit_SteamCloud.m
+ void ShimCloudOnLeave(void);
+ void ShimCloudFromIcon(UIViewController *root);
+@@ -615,8 +619,8 @@
+     abort();  // UIApplicationMain never returns
+ }
+ 
+-static void ShimStartUIKitOnFiber(void) {
+-    NSLog(@"SHIM game runs its own loop: starting UIKit on its own stack");
++static void ShimRunUIKitOnFiber(void) {
++    NSLog(@"SHIM starting UIKit on its own stack");
+     gUIKitStarted = gUIKitOnFiber = gPolling = YES;
+     size_t size = 8 << 20, guard = 16 << 10;
+     char *stack = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
+@@ -626,6 +630,25 @@
+     gUIKitContext.x19_x30[11] = (uint64_t)ShimUIKitFiberMain;  // x30: "return" into the fiber
+     gUIKitContext.sp = ((uint64_t)stack + size) & ~15ULL;
+     ShimContextSwitch(&gGameContext, &gUIKitContext);  // back here once the scene is up
++}
++
++// For an app that has to fetch or sign the game first (phone/Setup.m): runs `work` with the screen up, before the game
++// is loaded. The game then starts as usual, and only then hears that the app has launched.
++static BOOL gGameToCome;
++static __weak ShimSceneDelegate *gScene;
++void ShimPrepareGame(void (^work)(UIViewController *root)) {
++    gGameToCome = YES;
++    ShimRunUIKitOnFiber();
++    work(gRootVC);
++    gUIKitStarted = NO;
++}
++
++static void ShimStartUIKitOnFiber(void) {
++    if (gGameToCome) {
++        gGameToCome = NO;
++        gUIKitStarted = YES;
++        [gScene finishMacLaunch];
++    } else ShimRunUIKitOnFiber();
+     ShimCloudBeforeGame(gRootVC.view);
+ }
+ 
+@@ -683,6 +706,7 @@
+ - (NSWindow *)keyWindow { return gWindows.lastObject; }
+ - (NSWindow *)mainWindow { return gWindows.lastObject; }
+ - (void)run {
++    if (gGameToCome) ShimStartUIKitOnFiber();
+     if (gUIKitStarted) { for (;;) CFRunLoopRun(); }  // UIKit already up (game polled first)
+     NSLog(@"SHIM -[NSApplication run] -> UIApplicationMain");
+     UIApplicationMain(*_NSGetArgc(), *_NSGetArgv(), @"UIApplication", @"ShimAppDelegate");  // Info.plist NSPrincipalClass is the Mac app class
+@@ -884,10 +908,6 @@
+ @implementation ShimAppDelegate
+ @end
+ 
+-@interface ShimSceneDelegate : UIResponder <UIWindowSceneDelegate>
+-@property (nonatomic, strong) UIWindow *window;
+-@end
+-
+ @implementation ShimSceneDelegate
+ - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
+     self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
+@@ -903,8 +923,12 @@
+     if ([options.shortcutItem.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
+     // Run the Mac app's launch code after the scene is up: iOS kills apps whose first scene
+     // takes ~20 s to connect, and Mac games do heavy setup in applicationDidFinishLaunching.
+-    dispatch_async(dispatch_get_main_queue(), ^{ [self finishMacLaunch]; });
++    gScene = self;
++    dispatch_async(dispatch_get_main_queue(), ^{ if (gGameToCome) [self handOver]; else [self finishMacLaunch]; });
+ }
++- (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)links {
++    for (UIOpenURLContext *l in links) [NSNotificationCenter.defaultCenter postNotificationName:@"ShimOpenURL" object:l.URL];
++}
+ 
+ // Foreground/background -> the Mac app-activation notifications games pause/resume on.
+ static void ShimPostApp(NSString *name, SEL delegateSel) {
+@@ -992,9 +1016,13 @@
+         for (GCMouse *m in GCMouse.mice)
+             [NSNotificationCenter.defaultCenter postNotificationName:GCMouseDidConnectNotification object:m];
+     });
+-    // Games with their own loop: hand the thread back (no-op otherwise). Not from here: this runs
+-    // inside a main-queue block, and parking the stack mid-block would wedge the main queue for
+-    // good (GameController and other main-queue deliveries would never arrive). A run-loop timer
++    [self handOver];
++}
++
++// Games with their own loop: hand the thread back (no-op otherwise).
++- (void)handOver {
++    // Not from here: this runs inside a main-queue block, and parking the stack mid-block would wedge
++    // the main queue for good (GameController and other main-queue deliveries would never arrive). A run-loop timer
+     // callout doesn't hold the queue, unless the game polls for events from a main-queue block of its
+     // own (Mina makes its window that way, from another thread). Then try again once that's done.
+     CFRunLoopTimerRef t = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent(), 0.005, 0, 0, ^(CFRunLoopTimerRef timer) {
+--- a/shim/overrides/AppKit_SteamCloud.m
++++ b/shim/overrides/AppKit_SteamCloud.m
+@@ -13,6 +13,7 @@
+ #import <Security/Security.h>
+ #import <stdatomic.h>
+ #import "ShimCloud.h"
++#import "ShimScreen.h"
+ 
+ static ShimCloudConfig *gConfig;
+ static NSLock *gBusy;                    // one sync at a time
+@@ -76,10 +77,6 @@
+ // MARK: The screen
+ 
+ // The game hasn't started yet and waits on this thread, so each step runs the run loop until it is done.
+-static void RunUntil(BOOL (^done)(void)) { while (!done()) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true); }
+-
+-@interface ShimCloudScreen : UIView
+-@end
+ @implementation ShimCloudScreen {
+     UILabel *_heading, *_message;
+     UIImageView *_code;
+@@ -174,7 +171,6 @@
+     CGImageRelease(image);
+     _code.hidden = NO;
+ }
+-/// Shows a question and waits for the answer: the number of the button.
+ - (NSInteger)ask:(NSString *)heading message:(NSString *)message buttons:(NSArray<NSString *> *)titles {
+     [self show:heading message:message buttons:titles busy:NO];
+     __block NSInteger choice = -1;
+@@ -208,24 +204,10 @@
+     });
+     return !skipped;
+ }
+-@end
+-
+-// MARK: Before the game
+-
+-static NSString *Device(void) { return UIDevice.currentDevice.model; }
+-
+-static NSString *When(NSArray<ShimCloudFile *> *files) {
+-    uint64_t newest = [[files valueForKeyPath:@"@max.timestamp"] unsignedLongLongValue];
+-    return [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:newest] dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterShortStyle];
+-}
+-
+-static NSString *DeviceName(void) { return [NSString stringWithFormat:@"%@ on %@", gConfig.game, Device()]; }
+-
+-/// A system dialog with text fields, which looks after the keyboard and saved passwords. nil when cancelled.
+ /// iOS has two ways to fill in a saved login. Passwords, above the keyboard, fills in both fields and offers "Use & Add App".
+ /// AutoFill in a field's own menu does one field at a time; leave it there, because for a while after something was
+ /// copied iOS shows a paste suggestion in place of the Passwords button.
+-static NSArray<NSString *> *AskFor(ShimCloudScreen *screen, NSString *title, NSString *message, NSString *go, NSArray<void (^)(UITextField *)> *fields) {
++- (NSArray<NSString *> *)askFor:(NSString *)title message:(NSString *)message go:(NSString *)go fields:(NSArray<void (^)(UITextField *)> *)fields {
+     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+     alert.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+     for (void (^set)(UITextField *) in fields) [alert addTextFieldWithConfigurationHandler:set];
+@@ -239,12 +221,24 @@
+     }];
+     [alert addAction:ok];
+     alert.preferredAction = ok;
+-    [screen.window.rootViewController presentViewController:alert animated:YES completion:nil];
++    [self.window.rootViewController presentViewController:alert animated:YES completion:nil];
+     RunUntil(^{ return done; });
+-    RunUntil(^{ return (BOOL)(!screen.window.rootViewController.presentedViewController); });
++    RunUntil(^{ return (BOOL)(!self.window.rootViewController.presentedViewController); });
+     return typed;
++}
++@end
++
++// MARK: Before the game
++
++static NSString *Device(void) { return UIDevice.currentDevice.model; }
++
++static NSString *When(NSArray<ShimCloudFile *> *files) {
++    uint64_t newest = [[files valueForKeyPath:@"@max.timestamp"] unsignedLongLongValue];
++    return [NSDateFormatter localizedStringFromDate:[NSDate dateWithTimeIntervalSince1970:newest] dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterShortStyle];
+ }
+ 
++static NSString *DeviceName(void) { return [NSString stringWithFormat:@"%@ on %@", gConfig.game, Device()]; }
++
+ /// Asks Steam every three seconds until the sign-in is approved (returned), or it fails or a button is tapped
+ /// (nil, with the button's number in `choice`, or -1 and the error).
+ static NSDictionary *WaitForApproval(ShimCloudScreen *screen, ShimSteamSignIn *steam, NSInteger *choice, NSError **error) {
+@@ -282,7 +276,7 @@
+     __block NSString *account = @"";
+     for (;;) {
+         [screen show:@"Sign in to Steam" message:nil buttons:@[] busy:NO];
+-        NSArray<NSString *> *typed = AskFor(screen, @"Sign in to Steam", @"Tap Passwords below to fill in both. Your password goes only to Steam.", @"Sign In", @[^(UITextField *f) {
++        NSArray<NSString *> *typed = [screen askFor:@"Sign in to Steam" message:@"Tap Passwords below to fill in both. Your password goes only to Steam." go:@"Sign In" fields:@[^(UITextField *f) {
+             f.placeholder = @"Steam account name";
+             f.text = account;
+             f.textContentType = UITextContentTypeUsername;
+@@ -292,7 +286,7 @@
+             f.placeholder = @"Password";
+             f.textContentType = UITextContentTypePassword;
+             f.secureTextEntry = YES;
+-        }]);
++        }]];
+         if (!typed) return nil;
+         account = [typed[0] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+         if (!account.length || !typed[1].length) continue;
+@@ -310,11 +304,11 @@
+         while (steam) {
+             if (askCode) {
+                 NSString *where = steam.takesAppCode ? @"The code is in the Steam app, under the shield." : @"Steam has sent the code to your email.";
+-                NSString *code = [[AskFor(screen, @"Steam Guard code", where, @"Continue", @[^(UITextField *f) {
++                NSString *code = [[[screen askFor:@"Steam Guard code" message:where go:@"Continue" fields:@[^(UITextField *f) {
+                     f.textContentType = UITextContentTypeOneTimeCode;
+                     f.autocapitalizationType = UITextAutocapitalizationTypeAllCharacters;
+                     f.autocorrectionType = UITextAutocorrectionTypeNo;
+-                }]).firstObject stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] uppercaseString];
++                }]].firstObject stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] uppercaseString];
+                 __block BOOL accepted = NO;
+                 __block NSError *refused;
+                 if (code.length && ![screen wait:@"Checking the code…" skip:^{ return YES; } work:^{
+--- a/shim/overrides/ShimScreen.h
++++ b/shim/overrides/ShimScreen.h
+@@ -0,0 +1,18 @@
++// The plain screen for questions before the game starts: Steam Cloud, and the setup of a downloaded game (phone/Setup.m).
++#import <UIKit/UIKit.h>
++
++/// Waits on the main thread while UIKit goes on.
++static inline void RunUntil(BOOL (^done)(void)) { while (!done()) CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.05, true); }
++
++@interface ShimCloudScreen : UIView
++- (instancetype)initOver:(UIView *)root;
++- (void)show:(NSString *)heading message:(NSString *)message buttons:(NSArray<NSString *> *)titles busy:(BOOL)busy;
++/// Shows a question and waits for the answer: the number of the button.
++- (NSInteger)ask:(NSString *)heading message:(NSString *)message buttons:(NSArray<NSString *> *)titles;
++/// The button tapped since the last call, or -1.
++- (NSInteger)takeChoice;
++/// Shows a message for a moment.
++- (void)tell:(NSString *)heading message:(NSString *)message seconds:(NSTimeInterval)seconds;
++/// A system dialog with text fields, which looks after the keyboard and saved passwords. nil when cancelled.
++- (NSArray<NSString *> *)askFor:(NSString *)title message:(NSString *)message go:(NSString *)go fields:(NSArray<void (^)(UITextField *)> *)fields;
++@end

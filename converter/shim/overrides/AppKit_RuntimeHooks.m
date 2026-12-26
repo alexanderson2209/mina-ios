@@ -84,7 +84,8 @@ __attribute__((constructor)) static void ShimRuntimeInit(void) {
     if (root) {
         Method bp = class_getInstanceMethod(NSBundle.class, @selector(bundlePath));
         Method ep = class_getInstanceMethod(NSBundle.class, @selector(executablePath));
-        gMacRoot = [main.bundlePath stringByAppendingPathComponent:root];
+        const char *elsewhere = getenv("SHIM_GAME_DIR");  // set by loader.m: the game isn't inside the app
+        gMacRoot = [elsewhere ? @(elsewhere) : main.bundlePath stringByAppendingPathComponent:root];
         gBundlePath = method_setImplementation(bp, (IMP)ShimBundlePath);
         gExecutablePath = method_setImplementation(ep, (IMP)ShimExecutablePath);
         gResourcePath = method_setImplementation(class_getInstanceMethod(NSBundle.class, @selector(resourcePath)), (IMP)ShimResourcePath);
@@ -102,34 +103,6 @@ __attribute__((constructor)) static void ShimRuntimeInit(void) {
             NSLog(@"SHIM preload %@: %s", f, h ? "ok" : dlerror());
         }
     }
-}
-
-// MARK: Network block (Info.plist SHIMBlockNetwork) — test builds must not phone home
-// (crash reporters like Sentry, telemetry). Fails every URL-loading request.
-
-@interface ShimBlockProtocol : NSURLProtocol
-@end
-@implementation ShimBlockProtocol
-+ (BOOL)canInitWithRequest:(NSURLRequest *)r { NSLog(@"SHIM blocked %@", r.URL.host); return YES; }
-+ (NSURLRequest *)canonicalRequestForRequest:(NSURLRequest *)r { return r; }
-- (void)startLoading {
-    [self.client URLProtocol:self didFailWithError:[NSError errorWithDomain:NSURLErrorDomain code:NSURLErrorNotConnectedToInternet userInfo:nil]];
-}
-- (void)stopLoading {}
-@end
-
-static IMP gProtocolClasses;
-static NSArray *ShimProtocolClasses(NSURLSessionConfiguration *self, SEL _cmd) {
-    NSArray *real = ((NSArray *(*)(id, SEL))gProtocolClasses)(self, _cmd);
-    return [@[ShimBlockProtocol.class] arrayByAddingObjectsFromArray:real ?: @[]];
-}
-
-__attribute__((constructor)) static void ShimNetworkInit(void) {
-    if (![NSBundle.mainBundle.infoDictionary[@"SHIMBlockNetwork"] boolValue]) return;
-    [NSURLProtocol registerClass:ShimBlockProtocol.class];
-    Method m = class_getInstanceMethod(NSURLSessionConfiguration.class, @selector(protocolClasses));
-    gProtocolClasses = method_setImplementation(m, (IMP)ShimProtocolClasses);
-    NSLog(@"SHIM network blocked");
 }
 
 // MARK: Mac-only methods on real iOS objects (e.g. -[MTLDevice setShouldMaximizeConcurrentCompilation:])
@@ -279,14 +252,19 @@ static NSUInteger ShimFixOptions(NSUInteger options, const char *where) {
     return (options & ~MTLResourceStorageModeMask) | MTLResourceStorageModeShared;
 }
 static IMP gBufLen, gBufBytes, gBufNoCopy, gTexSetMode, gTexSetOpts, gHeapSetMode, gHeapSetOpts;
-static id ShimBufLen(id self, SEL _cmd, NSUInteger len, NSUInteger opts) {
-    return ((id (*)(id, SEL, NSUInteger, NSUInteger))gBufLen)(self, _cmd, len, ShimFixOptions(opts, "newBufferWithLength"));
+// These return an object the caller owns, and must say so. Otherwise ARC autoreleases it as well, and
+// a game thread that never drains its pool keeps every buffer (Mina: one a frame, 60 MB a minute).
+typedef id (*NewBufLen)(id, SEL, NSUInteger, NSUInteger) NS_RETURNS_RETAINED;
+typedef id (*NewBufBytes)(id, SEL, const void *, NSUInteger, NSUInteger) NS_RETURNS_RETAINED;
+typedef id (*NewBufNoCopy)(id, SEL, void *, NSUInteger, NSUInteger, id) NS_RETURNS_RETAINED;
+NS_RETURNS_RETAINED static id ShimBufLen(id self, SEL _cmd, NSUInteger len, NSUInteger opts) {
+    return ((NewBufLen)gBufLen)(self, _cmd, len, ShimFixOptions(opts, "newBufferWithLength"));
 }
-static id ShimBufBytes(id self, SEL _cmd, const void *p, NSUInteger len, NSUInteger opts) {
-    return ((id (*)(id, SEL, const void *, NSUInteger, NSUInteger))gBufBytes)(self, _cmd, p, len, ShimFixOptions(opts, "newBufferWithBytes"));
+NS_RETURNS_RETAINED static id ShimBufBytes(id self, SEL _cmd, const void *p, NSUInteger len, NSUInteger opts) {
+    return ((NewBufBytes)gBufBytes)(self, _cmd, p, len, ShimFixOptions(opts, "newBufferWithBytes"));
 }
-static id ShimBufNoCopy(id self, SEL _cmd, void *p, NSUInteger len, NSUInteger opts, id dealloc) {
-    return ((id (*)(id, SEL, void *, NSUInteger, NSUInteger, id))gBufNoCopy)(self, _cmd, p, len, ShimFixOptions(opts, "newBufferWithBytesNoCopy"), dealloc);
+NS_RETURNS_RETAINED static id ShimBufNoCopy(id self, SEL _cmd, void *p, NSUInteger len, NSUInteger opts, id dealloc) {
+    return ((NewBufNoCopy)gBufNoCopy)(self, _cmd, p, len, ShimFixOptions(opts, "newBufferWithBytesNoCopy"), dealloc);
 }
 static void ShimTexSetMode(id self, SEL _cmd, NSUInteger mode) {
     if (mode == 1) { ShimFixOptions(kManagedOption, "texture storageMode"); mode = MTLStorageModeShared; }
@@ -400,12 +378,14 @@ static void ShimTraceIMP(id self, SEL _cmd, void *a, void *b, void *c, void *d) 
 }
 
 static void ShimInstallTraces(void) {
-    gTraced = [NSMutableDictionary new];
+    if (!gTraced) gTraced = [NSMutableDictionary new];
     for (NSString *entry in NSBundle.mainBundle.infoDictionary[@"SHIMTrace"]) {
         NSArray *p = [entry componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@" ."]];
         Class c = NSClassFromString(p.firstObject);
         Method m = c ? class_getInstanceMethod(c, NSSelectorFromString(p.lastObject)) : NULL;
+        if (gTraced[[NSString stringWithFormat:@"%@ %@", p.firstObject, p.lastObject]]) continue;
         if (!m) { NSLog(@"SHIM trace: %@ not found", entry); continue; }
+        if (method_getTypeEncoding(m)[0] != 'v') { NSLog(@"SHIM trace: %@ returns a value, skipped", entry); continue; }
         NSString *key = [NSString stringWithFormat:@"%@ %@", p.firstObject, p.lastObject];
         gTraced[key] = [NSValue valueWithPointer:method_setImplementation(m, (IMP)ShimTraceIMP)];
         NSLog(@"SHIM trace on %@", entry);
@@ -414,6 +394,7 @@ static void ShimInstallTraces(void) {
 
 __attribute__((constructor)) static void ShimTraceInit(void) {
     if (!NSBundle.mainBundle.infoDictionary[@"SHIMTrace"]) return;
+    ShimInstallTraces();  // iOS's classes, before they're first used
     // game classes come from the main executable, which is initialized after this library
     dispatch_async(dispatch_get_main_queue(), ^{ ShimInstallTraces(); });
 }

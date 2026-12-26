@@ -20,6 +20,12 @@ __attribute__((visibility("default"))) NSString *const NSApplicationWillFinishLa
 static NSMutableArray<NSWindow *> *gWindows;
 static UIViewController *gRootVC;
 
+// Pixels per point. Asked for before a view is on screen too, when its traits may still be unset.
+static CGFloat ShimScale(void) {
+    CGFloat s = gRootVC ? gRootVC.view.traitCollection.displayScale : 0;
+    return s > 0 ? s : (UIScreen.mainScreen.scale ?: 2.0);
+}
+
 static id ShimMissing(id self, SEL _cmd, ...) { return nil; }
 static id ShimMissingInit(id self, SEL _cmd, ...) { return self; }  // a nil init would drop the object
 
@@ -38,7 +44,7 @@ static BOOL ShimResolve(Class cls, SEL sel, BOOL isClass) {
 
 typedef NS_ENUM(NSUInteger, NSEventType) {
     NSEventTypeLeftMouseDown = 1, NSEventTypeLeftMouseUp = 2, NSEventTypeMouseMoved = 5, NSEventTypeLeftMouseDragged = 6,
-    NSEventTypeKeyDown = 10, NSEventTypeKeyUp = 11, NSEventTypeFlagsChanged = 12, NSEventTypeScrollWheel = 22,
+    NSEventTypeKeyDown = 10, NSEventTypeKeyUp = 11, NSEventTypeFlagsChanged = 12, NSEventTypeApplicationDefined = 15, NSEventTypeScrollWheel = 22,
 };
 
 @interface NSEvent : NSObject
@@ -53,6 +59,8 @@ typedef NS_ENUM(NSUInteger, NSEventType) {
 @property BOOL isARepeat, hasPreciseScrollingDeltas;
 @property CGFloat scrollingDeltaX, scrollingDeltaY, deltaX, deltaY;
 @property NSUInteger phase, momentumPhase;
+@property short subtype;
+@property NSInteger data1, data2;
 @end
 
 static NSMutableArray *gMonitors;  // {mask, handler}
@@ -75,9 +83,24 @@ SHIM_RESOLVE
 + (CGPoint)mouseLocation { return gMouse; }
 + (NSUInteger)pressedMouseButtons { return 0; }
 - (CGFloat)deltaZ { return 0; }
-- (id)subtype { return nil; }
 - (NSUInteger)subtype_ { return 0; }
 - (BOOL)isDirectionInvertedFromDevice { return NO; }
+// SDL2 posts one of these from other threads to wake a main thread that is waiting for events.
++ (NSEvent *)otherEventWithType:(NSEventType)type location:(CGPoint)p modifierFlags:(NSUInteger)flags timestamp:(NSTimeInterval)time
+                   windowNumber:(NSInteger)window context:(id)context subtype:(short)subtype data1:(NSInteger)d1 data2:(NSInteger)d2 {
+    NSEvent *e = [NSEvent new];
+    e.type = type; e.locationInWindow = p; e.modifierFlags = flags; e.timestamp = time;
+    e.subtype = subtype; e.data1 = d1; e.data2 = d2;
+    return e;
+}
++ (NSEvent *)keyEventWithType:(NSEventType)type location:(CGPoint)p modifierFlags:(NSUInteger)flags timestamp:(NSTimeInterval)time
+                 windowNumber:(NSInteger)window context:(id)context characters:(NSString *)chars
+  charactersIgnoringModifiers:(NSString *)plain isARepeat:(BOOL)repeat keyCode:(unsigned short)code {
+    NSEvent *e = [NSEvent new];
+    e.type = type; e.locationInWindow = p; e.modifierFlags = flags; e.timestamp = time;
+    e.characters = chars; e.charactersIgnoringModifiers = plain; e.isARepeat = repeat; e.keyCode = code;
+    return e;
+}
 @end
 
 // MARK: NSWorkspace / NSRunningApplication
@@ -161,6 +184,7 @@ SHIM_FORWARD(rightMouseDown:) SHIM_FORWARD(rightMouseUp:)
 @end
 
 static void ShimDispatch(NSEvent *e);
+static const char *ShimResizeTestMode(void) { const char *m = getenv("SHIM_RESIZE_TEST"); return m && *m ? m : NULL; }
 
 @interface ShimHostView : UIView
 @property (weak) NSView *nsView;
@@ -211,8 +235,33 @@ SHIM_RESOLVE
 - (CGPoint)convertPoint:(CGPoint)p toView:(NSView *)view { return p; }
 // View hierarchy (No Man's Sky adds its Gainput input view on top of the Metal view).
 - (NSArray<NSView *> *)subviews { return _shimSubviews ? [_shimSubviews copy] : @[]; }
+// Mina makes a new SDL Metal view for every size change and never destroys the old one, which keeps a
+// set of screen-sized images: about 110 MB for each fold and unfold. Do what SDL's own
+// Cocoa_Metal_DestroyView does, remove the view and release the reference SDL gave the game, but a
+// moment later: the last frame may still be using it, and it covers the gap until the new view draws.
+- (void)replaceOldMetalViewsWith:(NSView *)added {
+    Class metalView = NSClassFromString(@"SDL_cocoametalview");
+    if (!metalView || ![added isKindOfClass:metalView]) return;
+    const char *test = ShimResizeTestMode();
+    if (test && !strcmp(test, "keep")) return;
+    for (NSView *old in self.subviews) {
+        if (old == added || ![old isKindOfClass:metalView]) continue;
+        [_shimSubviews removeObject:old];  // so the next size change can't release it again
+        __block NSView *view = old;
+        __weak NSView *weakView = old;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+            @autoreleasepool {
+                [view removeFromSuperview];
+                CFRelease((__bridge CFTypeRef)view);
+                view = nil;
+            }
+            dispatch_async(dispatch_get_main_queue(), ^{ NSLog(@"SHIM old Metal view %@", weakView ? @"removed, but something still uses it" : @"freed"); });
+        });
+    }
+}
 - (void)addSubview:(NSView *)v {
     if (!_shimSubviews) _shimSubviews = [NSMutableArray new];
+    [self replaceOldMetalViewsWith:v];
     [v removeFromSuperview];
     [_shimSubviews addObject:v];
     v.superview = self;
@@ -246,6 +295,10 @@ SHIM_RESOLVE
 - (void)removeTrackingArea:(id)area {}
 - (NSArray *)trackingAreas { return @[]; }
 - (BOOL)isFlipped { return NO; }
+- (CGSize)convertSizeToBacking:(CGSize)s { CGFloat k = ShimScale(); return CGSizeMake(s.width * k, s.height * k); }
+- (CGSize)convertSizeFromBacking:(CGSize)s { CGFloat k = ShimScale(); return CGSizeMake(s.width / k, s.height / k); }
+- (CGRect)convertRectToBacking:(CGRect)r { CGFloat k = ShimScale(); return CGRectMake(r.origin.x * k, r.origin.y * k, r.size.width * k, r.size.height * k); }
+- (CGRect)convertRectFromBacking:(CGRect)r { CGFloat k = ShimScale(); return CGRectMake(r.origin.x / k, r.origin.y / k, r.size.width / k, r.size.height / k); }
 @end
 
 @interface NSViewController : NSResponder
@@ -363,6 +416,16 @@ static void ShimNotify(NSWindow *w, NSString *name) {
     [NSNotificationCenter.defaultCenter postNotification:n];
 }
 
+// A Mac window is the whole screen. Lay the views out before saying so: SDL2 reads their size
+// when it hears about the resize, and doesn't look again.
+static void ShimFillScreen(NSWindow *w) {
+    w.frame = gRootVC.view.bounds;
+    [w.contentView.hostView layoutIfNeeded];
+    ShimNotify(w, @"DidResize");
+}
+
+void ShimShowTouchControls(UIView *root);  // AppKit_TouchControls.m
+
 static void ShimAttach(NSWindow *w) {
     if (!gRootVC || !w.contentView || ![gWindows containsObject:w]) return;
     UIView *v = w.contentView.hostView;
@@ -370,8 +433,8 @@ static void ShimAttach(NSWindow *w) {
     v.frame = gRootVC.view.bounds;
     v.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [gRootVC.view addSubview:v];
-    w.frame = gRootVC.view.bounds;  // a Mac window becomes the whole screen
-    ShimNotify(w, @"DidResize");
+    ShimShowTouchControls(gRootVC.view);
+    ShimFillScreen(w);
     ShimNotify(w, @"DidBecomeMain");
     ShimNotify(w, @"DidBecomeKey");
 }
@@ -399,11 +462,14 @@ SHIM_RESOLVE
 - (void)center {}
 // iPad windows are always full screen; games that request it wait for these notifications
 // (Cyberpunk spins until its m_isFullscreenMode flips).
+// Through the run loop, not the main queue: SDL2 pumps events until they arrive, and if the game
+// made its window from a main-queue block, nothing else on that queue can run before it returns.
 - (void)toggleFullScreen:(id)sender {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, ^{
         ShimNotify(self, @"WillEnterFullScreen");
         ShimNotify(self, @"DidEnterFullScreen");
     });
+    CFRunLoopWakeUp(CFRunLoopGetMain());
 }
 - (void)setIsVisible:(BOOL)v { if (v) [self makeKeyAndOrderFront:nil]; else [self orderOut:nil]; }
 - (void)makeMainWindow { [self makeKeyAndOrderFront:nil]; }
@@ -445,6 +511,7 @@ SHIM_RESOLVE
         case NSEventTypeKeyDown: sel = @selector(keyDown:); break;
         case NSEventTypeKeyUp: sel = @selector(keyUp:); break;
         case NSEventTypeFlagsChanged: sel = @selector(flagsChanged:); break;
+        case NSEventTypeApplicationDefined: break;
     }
     if (sel && [target respondsToSelector:sel]) ((void (*)(id, SEL, id))objc_msgSend)(target, sel, e);
 }
@@ -453,8 +520,10 @@ SHIM_RESOLVE
     ShimAttach(self);
 }
 - (void)orderFront:(id)sender { [self makeKeyAndOrderFront:sender]; }
-- (CGFloat)backingScaleFactor { return gRootVC ? gRootVC.view.traitCollection.displayScale : 2.0; }
+- (CGFloat)backingScaleFactor { return ShimScale(); }
 - (void)close { [self orderOut:nil]; }
+- (CGRect)convertRectToBacking:(CGRect)r { return [self.contentView convertRectToBacking:r]; }
+- (CGRect)convertRectFromBacking:(CGRect)r { return [self.contentView convertRectFromBacking:r]; }
 - (void)orderOut:(id)sender { [self.contentView.hostView removeFromSuperview]; [gWindows removeObject:self]; }
 @end
 
@@ -474,7 +543,7 @@ SHIM_RESOLVE
 - (NSTimeInterval)displayUpdateGranularity { return 0; }
 - (CGFloat)maximumReferenceExtendedDynamicRangeColorComponentValue { return 0; }
 - (NSEdgeInsets_)safeAreaInsets { return (NSEdgeInsets_){0, 0, 0, 0}; }
-- (CGFloat)backingScaleFactor { return gRootVC ? gRootVC.view.traitCollection.displayScale : 2.0; }
+- (CGFloat)backingScaleFactor { return ShimScale(); }
 @end
 
 // MARK: NSApplication
@@ -521,10 +590,25 @@ __asm__(".text\n.p2align 2\n.private_extern _ShimContextSwitch\n_ShimContextSwit
 
 static ShimContext gGameContext, gUIKitContext;
 static BOOL gPolling;                           // a game polls: input is queued, not dispatched
-static NSMutableArray<NSEvent *> *gEventQueue;
+static NSMutableArray<NSEvent *> *gEventQueue;  // any thread may post: touch it only through the functions below
+
+static void ShimQueueEvent(NSEvent *e, BOOL atStart) {
+    if (!e) return;
+    @synchronized (NSEvent.class) {
+        if (!gEventQueue) gEventQueue = [NSMutableArray new];
+        if (atStart) [gEventQueue insertObject:e atIndex:0]; else [gEventQueue addObject:e];
+    }
+    // Ends the run-loop pass in nextEventMatchingMask: now, not when its 0.25 s slice is over.
+    dispatch_async(dispatch_get_main_queue(), ^{});
+}
 static BOOL gUIKitStarted, gUIKitOnFiber;
+static int gPollDepth;  // main thread: event polls in progress
 static NSEvent *gCurrentEvent;
 static NSUInteger gPresentationOptions;
+
+void ShimCloudBeforeGame(UIView *root);  // AppKit_SteamCloud.m
+void ShimCloudOnLeave(void);
+void ShimCloudFromIcon(UIViewController *root);
 
 static void ShimUIKitFiberMain(void) {
     UIApplicationMain(*_NSGetArgc(), *_NSGetArgv(), @"UIApplication", @"ShimAppDelegate");
@@ -532,9 +616,8 @@ static void ShimUIKitFiberMain(void) {
 }
 
 static void ShimStartUIKitOnFiber(void) {
-    NSLog(@"SHIM game polls for events: starting UIKit on its own stack");
+    NSLog(@"SHIM game runs its own loop: starting UIKit on its own stack");
     gUIKitStarted = gUIKitOnFiber = gPolling = YES;
-    if (!gEventQueue) gEventQueue = [NSMutableArray new];
     size_t size = 8 << 20, guard = 16 << 10;
     char *stack = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
     if (stack == MAP_FAILED) abort();
@@ -543,6 +626,7 @@ static void ShimStartUIKitOnFiber(void) {
     gUIKitContext.x19_x30[11] = (uint64_t)ShimUIKitFiberMain;  // x30: "return" into the fiber
     gUIKitContext.sp = ((uint64_t)stack + size) & ~15ULL;
     ShimContextSwitch(&gGameContext, &gUIKitContext);  // back here once the scene is up
+    ShimCloudBeforeGame(gRootVC.view);
 }
 
 // Called on UIKit's stack once launch work is done: park it and resume the game.
@@ -555,11 +639,15 @@ static void ShimYieldToGame(void) {
 }
 
 static NSEvent *ShimTakeEvent(uint64_t mask, BOOL dequeue) {
-    for (NSUInteger i = 0; i < gEventQueue.count; i++) {
-        NSEvent *e = gEventQueue[i];
-        if (!(mask & (1ULL << e.type))) continue;
-        if (!dequeue) return e;
-        [gEventQueue removeObjectAtIndex:i--];
+    for (;;) {
+        NSEvent *e = nil;
+        @synchronized (NSEvent.class) {
+            NSUInteger i = [gEventQueue indexOfObjectPassingTest:^BOOL(NSEvent *q, NSUInteger n, BOOL *stop) { return (mask & (1ULL << q.type)) != 0; }];
+            if (!gEventQueue || i == NSNotFound) return nil;
+            e = gEventQueue[i];
+            if (!dequeue) return e;
+            [gEventQueue removeObjectAtIndex:i];
+        }
         for (NSArray *m in [gMonitors copy]) {  // local monitors see events as they are dequeued
             if (!([m[0] unsignedLongLongValue] & (1ULL << e.type))) continue;
             e = ((NSEvent *(^)(NSEvent *))m[1])(e);
@@ -567,10 +655,12 @@ static NSEvent *ShimTakeEvent(uint64_t mask, BOOL dequeue) {
         }
         if (e) return e;
     }
-    return nil;
 }
 
-@implementation NSApplication
+@implementation NSApplication {
+    BOOL _launchFinished;
+}
+@synthesize delegate = _delegate;
 SHIM_RESOLVE
 + (instancetype)sharedApplication {
     if (!NSApp) { NSApp = [self new]; gWindows = [NSMutableArray new]; }
@@ -578,7 +668,15 @@ SHIM_RESOLVE
 }
 - (BOOL)setActivationPolicy:(NSInteger)policy { return YES; }
 - (void)activateIgnoringOtherApps:(BOOL)flag {}
-- (void)finishLaunching {}
+// Only a game with its own loop calls this itself. Start UIKit now, not at its first event poll: SDL runs
+// the main queue in between to look for controllers, and GameController's own launch work waits in that
+// queue. If that runs before there's a UIApplication, it never signs up for controller events, and UIKit
+// drops every button press.
+- (void)finishLaunching { _launchFinished = YES; [self startUIKitEarly]; }
+- (void)setDelegate:(id)d { _delegate = d; [self startUIKitEarly]; }  // SDL sets it after finishLaunching
+- (void)startUIKitEarly {
+    if (_launchFinished && _delegate && !gUIKitStarted && NSThread.isMainThread) ShimStartUIKitOnFiber();
+}
 - (NSArray *)windows { return gWindows; }
 - (void)terminate:(id)sender { exit(0); }
 - (void)sendEvent:(NSEvent *)e { [e.window sendEvent:e]; }
@@ -596,23 +694,24 @@ SHIM_RESOLVE
 - (void)stop:(id)sender {}
 - (void)updateWindows {}
 - (NSEvent *)currentEvent { return gCurrentEvent; }
-- (void)postEvent:(NSEvent *)e atStart:(BOOL)atStart {
-    if (!gEventQueue) gEventQueue = [NSMutableArray new];
-    if (atStart) [gEventQueue insertObject:e atIndex:0]; else [gEventQueue addObject:e];
-}
+- (void)postEvent:(NSEvent *)e atStart:(BOOL)atStart { ShimQueueEvent(e, atStart); }
 - (void)discardEventsMatchingMask:(uint64_t)mask beforeEvent:(NSEvent *)last {
-    NSIndexSet *drop = [gEventQueue indexesOfObjectsPassingTest:^BOOL(NSEvent *e, NSUInteger i, BOOL *stop) {
-        if (e == last) { *stop = YES; return NO; }
-        return (mask & (1ULL << e.type)) != 0;
-    }];
-    [gEventQueue removeObjectsAtIndexes:drop];
+    @synchronized (NSEvent.class) {
+        NSIndexSet *drop = [gEventQueue indexesOfObjectsPassingTest:^BOOL(NSEvent *e, NSUInteger i, BOOL *stop) {
+            if (e == last) { *stop = YES; return NO; }
+            return (mask & (1ULL << e.type)) != 0;
+        }];
+        if (drop) [gEventQueue removeObjectsAtIndexes:drop];
+    }
 }
 - (NSEvent *)nextEventMatchingMask:(uint64_t)mask untilDate:(NSDate *)date inMode:(NSString *)mode dequeue:(BOOL)dequeue {
     if (!gUIKitStarted) ShimStartUIKitOnFiber();
     NSEvent *e = ShimTakeEvent(mask, dequeue);
     NSTimeInterval wait = date ? date.timeIntervalSinceNow : 0;
     while (!e) {  // let iOS deliver input (our touch/key handlers queue it), until an event or the date
+        gPollDepth++;
         CFRunLoopRunInMode(kCFRunLoopDefaultMode, MAX(0, MIN(wait, 0.25)), true);
+        gPollDepth--;
         e = ShimTakeEvent(mask, dequeue);
         wait = date ? date.timeIntervalSinceNow : 0;
         if (wait <= 0) break;
@@ -664,7 +763,7 @@ static NSString *NibDelegateClass(NSString *nibName) {
 // Once a game polls (see ShimStartUIKitOnFiber), input is queued for its loop instead.
 static void ShimDispatch(NSEvent *e) {
     if (!e.window) e.window = gWindows.lastObject;
-    if (gPolling) { [gEventQueue addObject:e]; return; }
+    if (gPolling) { ShimQueueEvent(e, NO); return; }
     for (NSArray *m in [gMonitors copy]) {
         if (!([m[0] unsignedLongLongValue] & (1ULL << e.type))) continue;
         e = ((NSEvent *(^)(NSEvent *))m[1])(e);
@@ -688,7 +787,16 @@ __attribute__((visibility("default"))) int NSApplicationMain(int argc, const cha
 
 // MARK: UIKit side
 
-@interface ShimViewController : UIViewController
+// Apple's root view controller for games that read controllers through GameController: while a view
+// inside it is first responder, controller input isn't turned into UIKit presses. Hence the view.
+@interface ShimInputView : UIView
+@end
+@implementation ShimInputView
+- (BOOL)canBecomeFirstResponder { return YES; }
+@end
+
+@interface ShimViewController : GCEventViewController
+@property (nonatomic, strong) ShimInputView *inputResponder;
 @end
 // USB HID keyboard usage -> macOS virtual key code (kVK_*).
 static int ShimMacKeyCode(long hid) {
@@ -724,13 +832,33 @@ static NSUInteger ShimMacModifiers(UIKeyModifierFlags f) {
 - (BOOL)prefersStatusBarHidden { return YES; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return YES; }
 - (BOOL)canBecomeFirstResponder { return YES; }
-- (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; [self becomeFirstResponder]; }
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    if (!self.inputResponder) {
+        self.inputResponder = [[ShimInputView alloc] initWithFrame:CGRectZero];
+        [self.view addSubview:self.inputResponder];  // key presses go up the chain from here to us
+    }
+    if (![self.inputResponder becomeFirstResponder]) NSLog(@"SHIM input view can't take focus");
+}
+// Rotation, or folding a phone that folds.
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    if (ShimResizeTestMode()) return;
+    for (NSWindow *w in [gWindows copy]) {
+        if (w.contentView.hostView.superview != self.view || CGSizeEqualToSize(w.frame.size, self.view.bounds.size)) continue;
+        NSLog(@"SHIM screen is now %@ points", NSStringFromCGSize(self.view.bounds.size));
+        ShimFillScreen(w);
+    }
+}
 - (void)sendPresses:(NSSet<UIPress *> *)presses down:(BOOL)down {
     for (UIPress *press in presses) {
         UIKey *key = press.key;
-        if (!key) continue;
-        int code = ShimMacKeyCode(key.keyCode);
-        if (code < 0) continue;
+        int code = key ? ShimMacKeyCode(key.keyCode) : -1;
+        if (code < 0) {  // not a keyboard key: a controller button, if UIKit got it instead of GameController
+            static int n;
+            if (down && n++ < 10) NSLog(@"SHIM press dropped: type %ld, key %ld", (long)press.type, key ? (long)key.keyCode : -1L);
+            continue;
+        }
         NSUInteger before = gModifiers;
         gModifiers = ShimMacModifiers(key.modifierFlags);
         BOOL modifierKey = key.keyCode >= 224 && key.keyCode <= 231;
@@ -772,6 +900,7 @@ static NSUInteger ShimMacModifiers(UIKeyModifierFlags f) {
     static BOOL launched;
     if (launched) return;
     launched = YES;
+    if ([options.shortcutItem.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
     // Run the Mac app's launch code after the scene is up: iOS kills apps whose first scene
     // takes ~20 s to connect, and Mac games do heavy setup in applicationDidFinishLaunching.
     dispatch_async(dispatch_get_main_queue(), ^{ [self finishMacLaunch]; });
@@ -794,6 +923,11 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
     NSLog(@"SHIM scene sceneDidEnterBackground (app state %ld)", (long)UIApplication.sharedApplication.applicationState);
     ShimPostApp(@"NSApplicationWillHideNotification", @selector(applicationWillHide:));
     ShimPostApp(@"NSApplicationDidHideNotification", @selector(applicationDidHide:));
+    ShimCloudOnLeave();
+}
+- (void)windowScene:(UIWindowScene *)scene performActionForShortcutItem:(UIApplicationShortcutItem *)item completionHandler:(void (^)(BOOL))done {
+    if ([item.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
+    done(YES);
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     NSLog(@"SHIM scene sceneWillEnterForeground (app state %ld)", (long)UIApplication.sharedApplication.applicationState);
@@ -807,7 +941,25 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
     ShimWorkspaceActivation(YES);
 }
 
+// SHIM_RESIZE_TEST=1 in the environment shrinks and restores the game every 4 seconds, as folding the
+// phone does, to check that memory comes back. "keep" leaves the old Metal views alone, to compare.
+- (void)resizeTest:(int)n {
+    if (!ShimResizeTestMode() || n == 8) return;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (n ? 4 : 10) * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        NSWindow *w = gWindows.lastObject;
+        CGRect r = gRootVC.view.bounds;
+        if (n % 2 == 0) { r.size.width = round(r.size.width * 0.7); r.size.height = round(r.size.height * 0.7); }
+        NSLog(@"SHIM resize test %d: %@", n + 1, NSStringFromCGSize(r.size));
+        w.frame = r;
+        w.contentView.hostView.frame = r;
+        [w.contentView.hostView layoutIfNeeded];
+        ShimNotify(w, @"DidResize");
+        [self resizeTest:n + 1];
+    });
+}
+
 - (void)finishMacLaunch {
+    [self resizeTest:0];
     NSApplication *app = NSApp;
     NSNotification *will = [NSNotification notificationWithName:NSApplicationWillFinishLaunchingNotification object:app];
     NSNotification *did = [NSNotification notificationWithName:NSApplicationDidFinishLaunchingNotification object:app];
@@ -843,9 +995,13 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
     // Games with their own loop: hand the thread back (no-op otherwise). Not from here: this runs
     // inside a main-queue block, and parking the stack mid-block would wedge the main queue for
     // good (GameController and other main-queue deliveries would never arrive). A run-loop timer
-    // callout doesn't hold the queue.
-    CFRunLoopTimerRef t = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent(), 0, 0, 0,
-                                                          ^(CFRunLoopTimerRef timer) { ShimYieldToGame(); });
+    // callout doesn't hold the queue, unless the game polls for events from a main-queue block of its
+    // own (Mina makes its window that way, from another thread). Then try again once that's done.
+    CFRunLoopTimerRef t = CFRunLoopTimerCreateWithHandler(NULL, CFAbsoluteTimeGetCurrent(), 0.005, 0, 0, ^(CFRunLoopTimerRef timer) {
+        if (gPollDepth) return;
+        CFRunLoopTimerInvalidate(timer);
+        ShimYieldToGame();
+    });
     CFRunLoopAddTimer(CFRunLoopGetMain(), t, kCFRunLoopCommonModes);
     CFRelease(t);
 }

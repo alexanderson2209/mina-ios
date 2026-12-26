@@ -32,6 +32,11 @@ __attribute__((visibility("default"))) kern_return_t IODeregisterForSystemPower(
 __attribute__((visibility("default"))) kern_return_t IOAllowPowerChange(mach_port_t kernelPort, intptr_t id) { return KERN_SUCCESS; }
 __attribute__((visibility("default"))) kern_return_t IOCancelPowerChange(mach_port_t kernelPort, intptr_t id) { return KERN_SUCCESS; }
 
+// SDL2 asks for the display's name and releases the result without checking it, so never return NULL.
+__attribute__((visibility("default"))) CFDictionaryRef IODisplayCreateInfoDictionary(mach_port_t display, uint32_t options) {
+    return CFBridgingRetain(@{@"DisplayProductName": @{@"en_US": @"Built-in Display"}});
+}
+
 // Real ports go to the real IOKit function.
 __attribute__((visibility("default"))) CFRunLoopSourceRef IONotificationPortGetRunLoopSource(IONotificationPortRef port) {
     if (port == kDummyPort || !port) return DummySource();

@@ -2,6 +2,9 @@
 # Converts the game, installs it, launches it and saves the log.
 # usage: scripts/run.sh [seconds to watch, default 30]
 #   SKIP_CONVERT=1 relaunches the last build. CONVERT_ARGS passes options to convert_app.py.
+#   HUD=1 shows Apple's performance numbers. RESIZE_TEST=1 changes the game's size every 4 seconds.
+#   PAD_TEST="a@10,down@14" presses controller buttons at those seconds. ROWS=144 is the game's own picture height.
+#   CLOUD=off skips Steam Cloud, as the two tests above do; CLOUD=skip only its check before the game. CLOUD=tap:1 taps "Not now".
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
 need_mac
@@ -14,8 +17,18 @@ app="$(find_game)" || die "Mina the Hollower.app not found. Set GAME_APP in .env
 
 export UDID TEAM IDENTITY
 export T="$BUILD_DIR"
-export CONVERT_ARGS="${CONVERT_ARGS:-}"
+# The game never reuses or frees some graphics upload buffers (gap 6). This removes the branch that
+# keeps them, so all are freed after use. A game update that changes the function stops the build.
+leak="__ZN11ycGpuBuffer6UploadEPv=370800e8:d503201f"
+# "Steam Not Found" at every start. The game has already switched to local saves and noted the message as
+# shown; this goes on to where closing it leads. Steam is still reported as missing.
+notice="__ZN20MessagePromptManager6UpdateEf=321f0108f0026129b90d5128b0026148:321f0108f0026129b90d512814000075"
+# 4494a5 is the teal of the game's menu frames; Mina's black outline disappears on black.
+export CONVERT_ARGS="--touch-controls --steam-cloud ../../scripts/steam-cloud.json --icon-background 4494a5 --patch-function $leak --patch-function $notice $(picture_height "${ROWS:-180}") ${CONVERT_ARGS:-}"
+[ -n "${HUD:-}" ] || CONVERT_ARGS="$CONVERT_ARGS --no-metal-hud"
 mkdir -p "$T" "$ROOT/logs"
+[ -z "${PAD_TEST:-}${RESIZE_TEST:-}" ] || CLOUD="${CLOUD:-off}"
+export CLOUD="${CLOUD:-}"
 
 profile="$T/profiles/$BUNDLE_ID.mobileprovision"
 ents=()

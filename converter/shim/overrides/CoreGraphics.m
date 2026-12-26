@@ -3,20 +3,28 @@
 #import <Metal/Metal.h>
 
 typedef uint32_t CGDirectDisplayID;
-typedef struct ShimDisplayMode *CGDisplayModeRef;
-struct ShimDisplayMode { int unused; };
-static struct ShimDisplayMode gMode;
+typedef CFTypeRef CGDisplayModeRef;
 enum { kShimDisplay = 1 };
 
 // Measured once on the main thread at load (game threads must not touch UIKit).
 static CGSize gPixels = {2752, 2064};
 static double gHz = 120;
+static CGFloat gScale = 2;  // pixels per point: 2 on iPads, 3 on most iPhones
 __attribute__((constructor)) static void MeasureScreen(void) {
     CGSize s = UIScreen.mainScreen.nativeBounds.size;
     if (s.width > 0) gPixels = s.width >= s.height ? s : CGSizeMake(s.height, s.width);  // games run landscape
+    if (UIScreen.mainScreen.nativeScale > 0) gScale = UIScreen.mainScreen.nativeScale;
     if (UIScreen.mainScreen.maximumFramesPerSecond > 0) gHz = UIScreen.mainScreen.maximumFramesPerSecond;
 }
 static CGSize ScreenPixels(void) { return gPixels; }
+
+// The one mode. A real object, because SDL2 keeps modes in arrays that retain them.
+static CGDisplayModeRef Mode(void) {
+    static CGDisplayModeRef mode;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ mode = CFBridgingRetain([NSObject new]); });
+    return mode;
+}
 
 #define EXPORT __attribute__((visibility("default")))
 
@@ -29,21 +37,24 @@ EXPORT int32_t CGGetOnlineDisplayList(uint32_t max, CGDirectDisplayID *displays,
     return CGGetActiveDisplayList(max, displays, count);
 }
 EXPORT CGDirectDisplayID CGMainDisplayID(void) { return kShimDisplay; }
-EXPORT CGDisplayModeRef CGDisplayCopyDisplayMode(CGDirectDisplayID d) { return &gMode; }
+EXPORT CGDisplayModeRef CGDisplayCopyDisplayMode(CGDirectDisplayID d) { return CFRetain(Mode()); }
 EXPORT CFArrayRef CGDisplayCopyAllDisplayModes(CGDirectDisplayID d, CFDictionaryRef options) {
-    const void *modes[] = { &gMode };
-    return CFArrayCreate(NULL, modes, 1, NULL);  // non-CF elements: no retain/release callbacks
+    const void *modes[] = { Mode() };
+    return CFArrayCreate(NULL, modes, 1, &kCFTypeArrayCallBacks);
 }
-EXPORT void CGDisplayModeRelease(CGDisplayModeRef m) {}
-EXPORT CGDisplayModeRef CGDisplayModeRetain(CGDisplayModeRef m) { return m; }
-EXPORT size_t CGDisplayModeGetWidth(CGDisplayModeRef m) { return ScreenPixels().width / 2; }   // points
-EXPORT size_t CGDisplayModeGetHeight(CGDisplayModeRef m) { return ScreenPixels().height / 2; }
+EXPORT void CGDisplayModeRelease(CGDisplayModeRef m) { if (m) CFRelease(m); }
+EXPORT CGDisplayModeRef CGDisplayModeRetain(CGDisplayModeRef m) { return m ? CFRetain(m) : NULL; }
+EXPORT size_t CGDisplayModeGetWidth(CGDisplayModeRef m) { return lround(ScreenPixels().width / gScale); }   // points
+EXPORT size_t CGDisplayModeGetHeight(CGDisplayModeRef m) { return lround(ScreenPixels().height / gScale); }
 EXPORT size_t CGDisplayModeGetPixelWidth(CGDisplayModeRef m) { return ScreenPixels().width; }
 EXPORT size_t CGDisplayModeGetPixelHeight(CGDisplayModeRef m) { return ScreenPixels().height; }
 EXPORT double CGDisplayModeGetRefreshRate(CGDisplayModeRef m) { return gHz; }
-EXPORT CGRect CGDisplayBounds(CGDirectDisplayID d) { CGSize p = ScreenPixels(); return CGRectMake(0, 0, p.width / 2, p.height / 2); }
-EXPORT size_t CGDisplayPixelsWide(CGDirectDisplayID d) { return ScreenPixels().width; }
-EXPORT size_t CGDisplayPixelsHigh(CGDirectDisplayID d) { return ScreenPixels().height; }
+EXPORT CGRect CGDisplayBounds(CGDirectDisplayID d) { CGSize p = ScreenPixels(); return CGRectMake(0, 0, round(p.width / gScale), round(p.height / gScale)); }
+// Points, despite the name: a Retina Mac answers 1512x982 here for a 3024x1964 screen.
+EXPORT size_t CGDisplayPixelsWide(CGDirectDisplayID d) { return CGDisplayModeGetWidth(NULL); }
+EXPORT size_t CGDisplayPixelsHigh(CGDirectDisplayID d) { return CGDisplayModeGetHeight(NULL); }
+// SDL2 compares and releases this without checking it. 32-bit color, as Macs report it.
+EXPORT CFStringRef CGDisplayModeCopyPixelEncoding(CGDisplayModeRef m) { return CFStringCreateCopy(NULL, CFSTR("--------RRRRRRRRGGGGGGGGBBBBBBBB")); }
 EXPORT int32_t CGWarpMouseCursorPosition(CGPoint p) { return 0; }
 EXPORT int32_t CGAssociateMouseAndMouseCursorPosition(int connected) { return 0; }
 EXPORT int CGDisplayIsBuiltin(CGDirectDisplayID d) { return 1; }

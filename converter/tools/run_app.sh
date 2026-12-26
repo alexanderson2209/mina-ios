@@ -1,6 +1,8 @@
 #!/bin/bash
 # Convert a Mac app, install it on the iPad, launch it and print its console.
 # usage: UDID=<device> run_app.sh <Mac.app> <bundle-id> [seconds=10]   (SKIP_CONVERT=1 reuses the last build)
+# RESIZE_TEST=1 changes the app's size every 4 seconds, to check memory (AppKit.m).
+# PAD_TEST="a@10,down@14" presses controller buttons at those seconds (IOKit_Controller.m).
 # The launch returns as soon as the app exits, or after <seconds>.
 set -eo pipefail
 cd "$(dirname "$0")"
@@ -16,8 +18,9 @@ xcrun devicectl device install app --device "$UDID" "$OUT" 2>&1 | grep -iE '^err
 # The console stream stays attached in the background (stopping it can take the app down);
 # we wait until the app exits or <seconds> pass, then print what it logged so far.
 LOG="$T/$BID.console.log"
+case " $CONVERT_ARGS " in *" --no-metal-hud "*) hud=0 ;; *) hud=1 ;; esac
 nohup xcrun devicectl device process launch --device "$UDID" --terminate-existing --console \
-  --environment-variables '{"MTL_HUD_ENABLED": "1"}' "$BID" > "$LOG" 2>&1 &
+  --environment-variables "{\"MTL_HUD_ENABLED\": \"$hud\", \"SHIM_RESIZE_TEST\": \"${RESIZE_TEST:-}\", \"SHIM_PAD_TEST\": \"${PAD_TEST:-}\", \"SHIM_CLOUD\": \"${CLOUD:-}\"}" "$BID" > "$LOG" 2>&1 &
 for _ in $(seq "$SECS"); do grep -qE 'terminated due to|exit code|ERROR: ' "$LOG" && break; /bin/sleep 1; done
 grep -vE '^\s*•|^$|Waiting for the application' "$LOG" | cut -c1-300 | head -"${LINES_MAX:-60}"
 grep -q 'terminated due to signal' "$LOG" && python3 -I crash.py "$(plutil -extract CFBundleExecutable raw "$OUT/Info.plist")" "$UDID" || true

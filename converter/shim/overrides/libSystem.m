@@ -189,8 +189,9 @@ EXPORT int _NSGetExecutablePath(char *out, uint32_t *size) {
     if (real(exe, &n) != 0) return real(out, size);
     NSString *root = NSBundle.mainBundle.infoDictionary[@"SHIMMacRoot"];
     NSString *path = @(exe);
+    const char *elsewhere = getenv("SHIM_GAME_DIR");  // see loader.m
     if (root) path = [NSString stringWithFormat:@"%@/%@/Contents/MacOS/%@",
-                      path.stringByDeletingLastPathComponent, root, path.lastPathComponent];
+                      elsewhere ? @(elsewhere) : path.stringByDeletingLastPathComponent, root, path.lastPathComponent];
     const char *c = path.fileSystemRepresentation;
     if (strlen(c) + 1 > *size) { *size = (uint32_t)strlen(c) + 1; return -1; }
     strlcpy(out, c, *size);
@@ -208,6 +209,9 @@ static BOOL ShimExistsDir(id self, SEL _cmd, NSString *path, BOOL *isDir) {
 }
 static BOOL ShimExists(id self, SEL _cmd, NSString *path) { return ShimExistsDir(self, _cmd, path, NULL); }
 __attribute__((constructor)) static void HookChangeDir(void) {
+    // The first mainBundle call checks files while holding a lock, and our stat asks for mainBundle
+    // too, so with the hooks below in place that first call deadlocks. Get it done before them.
+    (void)NSBundle.mainBundle;
     class_replaceMethod(NSFileManager.class, @selector(changeCurrentDirectoryPath:), (IMP)ShimChangeDir, "c@:@");
     class_replaceMethod(NSFileManager.class, @selector(fileExistsAtPath:), (IMP)ShimExists, "c@:@");
     class_replaceMethod(NSFileManager.class, @selector(fileExistsAtPath:isDirectory:), (IMP)ShimExistsDir, "c@:@^c");
@@ -216,6 +220,13 @@ EXPORT int rename(const char *a, const char *b) {
     REAL(int, "rename", const char *, const char *);
     char b1[PATH_MAX], b2[PATH_MAX]; return real(Redirect(a, b1, sizeof b1), Redirect(b, b2, sizeof b2));
 }
+// _Exit skips atexit. Mina quits this way, so what has to happen first is called from here (AppKit_SteamCloud.m).
+EXPORT void _Exit(int status) {
+    void (*before)(void) = dlsym(RTLD_DEFAULT, "ShimBeforeExit");
+    if (before) before();
+    _exit(status);
+}
+
 EXPORT char *shim_realpath(const char *path, char *out) __asm__("_realpath$DARWIN_EXTSN");
 char *shim_realpath(const char *path, char *out) {
     REAL(char *, "realpath$DARWIN_EXTSN", const char *, char *); char buf[PATH_MAX]; return real(Redirect(path, buf, sizeof buf), out);

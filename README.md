@@ -2,7 +2,9 @@
 
 Getting the Mac version of Mina the Hollower to run on an iPhone or iPad you own, from a copy of the game you own.
 
-**Status: nothing has been built yet.** The research is done; nothing here has been tried against the game or a phone.
+**Status:** the game runs on an iPhone Duo with iOS 27: picture, sound, controllers, touch controls and Steam Cloud saves. No other device has been tried. `docs/plan.md` has what's left.
+
+Without a Mac or this project: `scripts/pack.sh` makes a small zip with a script that turns someone's own copy of the game into an app they sign and install themselves. See `ipa/README.txt`. It hasn't been tried on Windows or Linux yet.
 
 ## You need
 
@@ -10,7 +12,7 @@ Getting the Mac version of Mina the Hollower to run on an iPhone or iPad you own
 - An iPhone or iPad with Developer Mode on, connected by USB for the first run
 - An Apple ID signed in to Xcode. The converter expects a paid developer account; a free one is untested and its apps expire after 7 days
 - Mina the Hollower installed on the Mac, from Steam or GOG
-- A game controller. Touch only works as a mouse at first
+- A game controller, if you don't want to use the touch controls
 
 ## Start
 
@@ -34,5 +36,7 @@ Getting the Mac version of Mina the Hollower to run on an iPhone or iPad you own
 | `scripts/setup.sh` | Downloads the converter and the reference code |
 | `scripts/inspect.sh` | Reports what your copy of the game contains |
 | `scripts/run.sh` | Converts, installs and launches, then saves the log |
+| `scripts/pack.sh` | Makes the zip for people without this project, and checks it |
+| `ipa/` | That script, its guide and its tests |
 
 Keep the converted app on your own devices. Sharing it would be sharing the game.

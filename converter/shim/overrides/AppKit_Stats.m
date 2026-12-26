@@ -42,6 +42,28 @@ static double CPUPercent(int *threadCount) {
 
 static _Atomic unsigned gLoops;
 
+// Controller handlers arrive on the main queue. Seconds since it last ran a block; more than 1 or 2
+// means something is blocking it.
+static int MainQueueLag(void) {
+    static _Atomic int lag;
+    int now = atomic_fetch_add(&lag, 1);
+    if (now == 0) dispatch_async(dispatch_get_main_queue(), ^{ atomic_store(&lag, 0); });
+    return now;
+}
+
+// Asking GameController for controllers before UIKit is up stops button presses for good
+// (see AppKit_ControllerKeys.m).
+static _Atomic BOOL gUIKitUp;
+
+// Buttons iOS says are held right now, whether or not any handler was called.
+static int ButtonsHeld(void) {
+    int n = 0;
+    if (!gUIKitUp) return 0;
+    for (GCController *c in GCController.controllers)
+        for (GCControllerButtonInput *b in c.physicalInputProfile.allButtons) n += b.isPressed;
+    return n;
+}
+
 static double FootprintMB(void) {
     task_vm_info_data_t info;
     mach_msg_type_number_t n = TASK_VM_INFO_COUNT;
@@ -61,8 +83,8 @@ __attribute__((constructor)) static void ShimStatsInit(void) {
         static const char *thermal[] = {"nominal", "fair", "serious", "critical"};
         int threads = 0;
         double cpu = CPUPercent(&threads);
-        NSLog(@"SHIM STATS fps=%u cpu=%.0f mem=%.0f avail=%.0f threads=%d controllers=%lu loops=%u thermal=%s",
-              atomic_exchange(&gDrawables, 0), cpu, FootprintMB(), os_proc_available_memory() / 1048576.0, threads, (unsigned long)GCController.controllers.count, atomic_exchange(&gLoops, 0),
+        NSLog(@"SHIM STATS fps=%u cpu=%.0f mem=%.0f avail=%.0f threads=%d controllers=%lu held=%d mainq=%d loops=%u thermal=%s",
+              atomic_exchange(&gDrawables, 0), cpu, FootprintMB(), os_proc_available_memory() / 1048576.0, threads, gUIKitUp ? (unsigned long)GCController.controllers.count : 0UL, ButtonsHeld(), MainQueueLag(), atomic_exchange(&gLoops, 0),
               thermal[MIN(3, (int)NSProcessInfo.processInfo.thermalState)]);
     });
     dispatch_resume(timer);
@@ -76,7 +98,9 @@ __attribute__((constructor)) static void ShimControllerLogInit(void) {
         queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
         NSLog(@"SHIM GC controller connected: %@ (now %lu)", [n.object vendorName], (unsigned long)GCController.controllers.count);
     }];
-    dispatch_async(dispatch_get_main_queue(), ^{
-        NSLog(@"SHIM GC controllers at startup (main thread): %lu", (unsigned long)GCController.controllers.count);
-    });
+    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidFinishLaunchingNotification object:nil
+        queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *n) {
+        gUIKitUp = YES;
+        NSLog(@"SHIM GC controllers once UIKit is up: %lu", (unsigned long)GCController.controllers.count);
+    }];
 }

@@ -3,6 +3,8 @@
 # usage: UDID=<device> run_app.sh <Mac.app> <bundle-id> [seconds=10]   (SKIP_CONVERT=1 reuses the last build)
 # RESIZE_TEST=1 changes the app's size every 4 seconds, to check memory (AppKit.m).
 # PAD_TEST="a@10,down@14" presses controller buttons at those seconds (IOKit_Controller.m).
+# FPS_TEST=120 stands in for the game's frame rate setting. BACKGROUND_TEST=1 keeps the app awake after it's left.
+# SAVE_TEST="Library/Application Support/<maker>" lets the game use a copy of that folder (libSystem.m).
 # The launch returns as soon as the app exits, or after <seconds>.
 set -eo pipefail
 cd "$(dirname "$0")"
@@ -20,7 +22,7 @@ xcrun devicectl device install app --device "$UDID" "$OUT" 2>&1 | grep -iE '^err
 LOG="$T/$BID.console.log"
 case " $CONVERT_ARGS " in *" --no-metal-hud "*) hud=0 ;; *) hud=1 ;; esac
 nohup xcrun devicectl device process launch --device "$UDID" --terminate-existing --console \
-  --environment-variables "{\"MTL_HUD_ENABLED\": \"$hud\", \"SHIM_RESIZE_TEST\": \"${RESIZE_TEST:-}\", \"SHIM_PAD_TEST\": \"${PAD_TEST:-}\", \"SHIM_CLOUD\": \"${CLOUD:-}\"}" "$BID" > "$LOG" 2>&1 &
+  --environment-variables "{\"MTL_HUD_ENABLED\": \"$hud\", \"SHIM_RESIZE_TEST\": \"${RESIZE_TEST:-}\", \"SHIM_PAD_TEST\": \"${PAD_TEST:-}\", \"SHIM_CLOUD\": \"${CLOUD:-}\", \"SHIM_FPS_TEST\": \"${FPS_TEST:-}\", \"SHIM_BACKGROUND_TEST\": \"${BACKGROUND_TEST:-}\", \"SHIM_SAVE_TEST\": \"${SAVE_TEST:-}\"}" "$BID" > "$LOG" 2>&1 &
 for _ in $(seq "$SECS"); do grep -qE 'terminated due to|exit code|ERROR: ' "$LOG" && break; /bin/sleep 1; done
 grep -vE '^\s*•|^$|Waiting for the application' "$LOG" | cut -c1-300 | head -"${LINES_MAX:-60}"
 grep -q 'terminated due to signal' "$LOG" && python3 -I crash.py "$(plutil -extract CFBundleExecutable raw "$OUT/Info.plist")" "$UDID" || true

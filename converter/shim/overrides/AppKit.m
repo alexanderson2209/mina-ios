@@ -10,6 +10,7 @@
 #import <objc/message.h>
 #import <crt_externs.h>
 #import <mach-o/dyld.h>
+#import "ShimGame.h"
 
 @class NSWindow, NSView, NSViewController;
 
@@ -419,7 +420,9 @@ static void ShimNotify(NSWindow *w, NSString *name) {
 // A Mac window is the whole screen. Lay the views out before saying so: SDL2 reads their size
 // when it hears about the resize, and doesn't look again.
 static void ShimFillScreen(NSWindow *w) {
+    if (ShimDrawingIsPaused()) return;  // iOS tries other sizes for its app switcher pictures; the right one follows on return
     w.frame = gRootVC.view.bounds;
+    ShimFitPicture(CGSizeMake(w.frame.size.width * ShimScale(), w.frame.size.height * ShimScale()), gRootVC.view);
     [w.contentView.hostView layoutIfNeeded];
     ShimNotify(w, @"DidResize");
 }
@@ -924,6 +927,7 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
     ShimPostApp(@"NSApplicationWillHideNotification", @selector(applicationWillHide:));
     ShimPostApp(@"NSApplicationDidHideNotification", @selector(applicationDidHide:));
     ShimCloudOnLeave();
+    ShimPauseDrawing();
 }
 - (void)windowScene:(UIWindowScene *)scene performActionForShortcutItem:(UIApplicationShortcutItem *)item completionHandler:(void (^)(BOOL))done {
     if ([item.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
@@ -931,6 +935,11 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {
     NSLog(@"SHIM scene sceneWillEnterForeground (app state %ld)", (long)UIApplication.sharedApplication.applicationState);
+    if (ShimDrawingIsPaused()) {
+        ShimResumeDrawing();
+        for (NSWindow *w in gWindows)  // the phone may have been folded meanwhile
+            if (w.contentView.hostView.superview == gRootVC.view && !CGSizeEqualToSize(w.frame.size, gRootVC.view.bounds.size)) ShimFillScreen(w);
+    }
     ShimPostApp(@"NSApplicationWillUnhideNotification", @selector(applicationWillUnhide:));
     ShimPostApp(@"NSApplicationDidUnhideNotification", @selector(applicationDidUnhide:));
 }
@@ -943,18 +952,23 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
 
 // SHIM_RESIZE_TEST=1 in the environment shrinks and restores the game every 4 seconds, as folding the
 // phone does, to check that memory comes back. "keep" leaves the old Metal views alone, to compare.
+// SHIM_RESIZE_TEST=2556x1179 gives the game a window of that many pixels once, to see the picture of another screen.
 - (void)resizeTest:(int)n {
     if (!ShimResizeTestMode() || n == 8) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (n ? 4 : 10) * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
         NSWindow *w = gWindows.lastObject;
         CGRect r = gRootVC.view.bounds;
-        if (n % 2 == 0) { r.size.width = round(r.size.width * 0.7); r.size.height = round(r.size.height * 0.7); }
+        int width, height;
+        BOOL fixed = sscanf(ShimResizeTestMode(), "%dx%d", &width, &height) == 2;
+        if (fixed) r.size = CGSizeMake(width / ShimScale(), height / ShimScale());
+        else if (n % 2 == 0) { r.size.width = round(r.size.width * 0.7); r.size.height = round(r.size.height * 0.7); }
         NSLog(@"SHIM resize test %d: %@", n + 1, NSStringFromCGSize(r.size));
         w.frame = r;
+        ShimFitPicture(CGSizeMake(r.size.width * ShimScale(), r.size.height * ShimScale()), gRootVC.view);
         w.contentView.hostView.frame = r;
         [w.contentView.hostView layoutIfNeeded];
         ShimNotify(w, @"DidResize");
-        [self resizeTest:n + 1];
+        if (!fixed) [self resizeTest:n + 1];
     });
 }
 

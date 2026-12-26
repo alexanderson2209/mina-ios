@@ -1,9 +1,11 @@
+import argparse
 import struct
 import tempfile
 import unittest
 from pathlib import Path
 
-from macho import align_string_pool, as_library, patch_instruction, retarget, sign_ad_hoc
+from convert_app import crop_image
+from macho import align_string_pool, as_library, find_variable, patch_instruction, retarget, sign_ad_hoc
 
 
 class StringPoolAlignmentTests(unittest.TestCase):
@@ -205,6 +207,48 @@ class RetargetTests(unittest.TestCase):
         sign_ad_hoc(path, "test")
         with self.assertRaises(ValueError):
             sign_ad_hoc(path, "test")
+
+
+class FindVariableTests(unittest.TestCase):
+    """One read-only and one writable segment at 0x100000000; the variable _rows, and free space after it."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.path = Path(self.dir.name) / "program"
+        segments = b""
+        for name, addr, prot, last in ((b"__TEXT", 0x100000000, 5, 0x100000100), (b"__DATA", 0x100004000, 3, 0x100004010)):
+            section = struct.pack("<16s16sQQIIIIIIII", b"__x", name, addr, last - addr, 0, 0, 0, 0, 0, 0, 0, 0)
+            segments += struct.pack("<II16sQQQQiiII", 0x19, 152, name, addr, 0x4000, 0, 0, prot, prot, 1, 0) + section
+        strings = b"\0_rows\0_code\0"
+        start = 32 + len(segments) + 24
+        symbols = struct.pack("<IBBHQ", 1, 0x0e, 2, 0, 0x100004008) + struct.pack("<IBBHQ", 7, 0x0e, 1, 0, 0x100000010)
+        symtab = struct.pack("<IIIIII", 2, 24, start, 2, start + 32, len(strings))
+        header = struct.pack("<IIIIIIII", 0xfeedfacf, 0x100000c, 0, 2, 3, len(segments) + 24, 0, 0)
+        self.path.write_bytes(header + segments + symtab + symbols + strings)
+
+    def tearDown(self):
+        self.dir.cleanup()
+
+    def test_finds_a_variable_by_name(self):
+        self.assertEqual(find_variable(self.path, "_rows"), 0x4008)
+
+    def test_accepts_free_space_after_the_variables(self):
+        self.assertEqual(find_variable(self.path, 0x100004010), 0x4010)
+
+    def test_refuses_what_is_not_free_or_not_a_variable(self):
+        for where in ("_missing", "_code", 0x100004008, 0x100004014, 0x100007ffc, 0x100008000, 0x100000200):
+            with self.subTest(where=where), self.assertRaises(ValueError):
+                find_variable(self.path, where)
+
+
+class CropImageTests(unittest.TestCase):
+    def test_reads_columns_and_rows(self):
+        self.assertEqual(crop_image("256x16:0-49,100-156x8"), {"width": 256, "height": 16, "keep": [[0, 49, 16], [100, 156, 8]]})
+
+    def test_refuses_pieces_outside_the_image(self):
+        for spec in ("256x16", "256x16:5-5", "256x16:0-257", "256x16:0-9x17", "256x16:0-9x0"):
+            with self.subTest(spec=spec), self.assertRaises(argparse.ArgumentTypeError):
+                crop_image(spec)
 
 
 if __name__ == "__main__":

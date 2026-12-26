@@ -36,25 +36,34 @@ is_set() {
 die() { printf 'error: %s\n' "$*" >&2; exit 1; }
 need_mac() { [ "$(uname -s)" = Darwin ] || die "this has to run on the Mac"; }
 
-# The game draws 256x144 and scales it up by a whole number, which leaves bars above and below on an
-# iPhone Duo. picture_height ROWS prints the converter options that change the 144; 180 is the shape
-# of the Duo's open screen. The number is in main() (what the cameras see), InitSystem() (the
-# smallest window), and as sums in Game: window height / 144 (times 2^37/144, then a shift) and
-# scale * 144 (times 9, then 16), which become / ROWS and * ROWS. The status bar and menus are still laid
-# out for 144 rows, so they move down to the bottom of the screen and the space goes to the world above.
-arm_mov() { printf '%08x' $((0x52800000 | ($2 & 0xffff) << 5 | $1)); }                                  # mov w$1, #$2
-arm_load() { arm_mov "$1" "$2"; printf '%08x' $((0x72a00000 | ($2 >> 16) << 5 | $1)); }                 # any 32-bit $2
-picture_height() {
-  local rows="$1" min divide down
-  [ "$rows" = 144 ] && return
-  min="$(arm_mov 8 144):$(arm_mov 8 "$rows")"
-  divide="$(arm_load 10 $((0x38e38e39))):$(arm_load 10 $((((1 << 37) + rows - 1) / rows)))"
-  # HUDCamera: put -(ROWS - 144) / ROWS where it stores a vertical offset of 0 (and a depth offset of
-  # -0.0001, now 0), and use it: the sum after it adds x * 0, now y * the offset. Only the top half of the number, a float, fits in one instruction.
-  down="$(python3 -I -c 'import struct, sys; r = int(sys.argv[1]); print(round(struct.unpack("<I", struct.pack("<f", (144 - r) / r))[0] / 65536))' "$rows")"
-  printf -- '--patch-function %s ' "_main=$min" "__ZN12ycGameThread10InitSystemENS_6SystemE=$min" \
-    "__ZN4Game9PreUpdateEf=$divide" "__ZN4Game9PreUpdateEf=0b080d08531c6d14:$(arm_mov 20 "$rows")1b147d14" \
-    "__ZN4Game6RenderEv=$divide" "__ZN4Game6RenderEv=0b080d08531c6d08:$(arm_mov 10 "$rows")1b0a7d08" \
-    "__ZN9HUDCamera6UpdateEv=f0001ce9fd478520fc034260:$(printf '%08x' $((0x52a00009 | down << 5)))b9003669b9003a7f" \
-    "__ZN9HUDCamera6UpdateEv=4f8590e4:4fa59244"
+# ARM code for "adrp xREG, page": loads the 4 KB page that holds ADDRESS, for an instruction placed at AT.
+arm_adrp() { local pages=$((($2 >> 12) - ($3 >> 12))); printf '%08x' $((0x90000000 | (pages & 3) << 29 | (pages >> 2 & 0x7ffff) << 5 | $1)); }
+
+# The game draws 256x144 at a whole-number size and stretches that until it touches two edges of the screen, which leaves
+# bars above and below on an iPhone Duo or iPad.
+# picture_rows MOST prints the converter options that let it draw as many rows as fit the screen, up to MOST. Our library
+# writes the number into the game's own variable (converter/shim/overrides/AppKit_Picture.m). Most of the game reads it
+# there. Game::PreUpdate and Game::Render have sums with a built-in 144 instead: window height / 144 (times 2^37/144, then
+# a shift) and scale * 144 (times 9, then 16). They now read the variable, which stays in w10 from the first sum to the second.
+# The status bar and menus are laid out for 144 rows, so they move down to the bottom of the screen and the space goes to
+# the world above. HUDCamera stores a vertical offset that is always 0; it now takes it from 8 bytes the game doesn't use,
+# where our library puts it. The patch after that uses it: the sum that follows adds x * 0, now y * the offset.
+# GameCamera::ApplyBounds keeps the camera between the room's upper and lower limit. With more rows, many rooms are smaller
+# than the view, the limits swap places, and the room moved up and down with Mina. That patch centers such a room:
+# clamp(y, low, high), but (low + high) / 2 if low > high. Other rooms are framed as before.
+# The last one makes the black bar behind the status bar see-through, so the world can fill the screen: Player's constructor
+# leaves out a palette choice the bar doesn't need and stores a number in its color. Only the first byte of that number
+# matters, as opacity. It's always between 0xbf and 0xc3, so about 75%. --crop-image leaves the bar only behind the items,
+# the health and the numbers.
+picture_rows() {
+  local most="$1" rows=0x100e24f14 down=0x105063f00 divide by nop=d503201f
+  [ "$most" = 144 ] && return
+  divide=5291c72a72a71c6a9b0a7d29d365fd29
+  by="b94f154a1aca0929$nop"  # ldr w10, [x10, #0xf14]; udiv w9, w9, w10; nop
+  printf -- '--patch-function %s ' "__ZN4Game9PreUpdateEf=$divide:$(arm_adrp 10 $rows 0x1009a6674)$by" "__ZN4Game9PreUpdateEf=0b080d08531c6d14:1b0a7d14$nop" \
+    "__ZN4Game6RenderEv=$divide:$(arm_adrp 10 $rows 0x1009aabb8)$by" "__ZN4Game6RenderEv=0b080d08531c6d08:1b0a7d08$nop" \
+    "__ZN9HUDCamera6UpdateEv=f0001ce9fd478520fc034260:$(arm_adrp 9 $down 0x1009ba708)b94f01292906fe69" "__ZN9HUDCamera6UpdateEv=4f8590e4:4fa59244" \
+    "__ZN10GameCamera11ApplyBoundsER6ycVec3Rf=1e204c811e20cc801e2220001e224c001e202020:1e2078421e2028811e2468401e2c10051e250821" \
+    "__ZN6PlayerC2EP8ycEntityP17GameComponentDescP11PlayerSetup=97ddd51a:bd0136ac"
+  printf -- '--picture 256x144-%s --game-variable rows=__ZN10ycRenderer14s_screenHeightE --game-variable rows-down=%s --crop-image 256x16:0-49,100-156x8,198-256 ' "$most" "$down"
 }

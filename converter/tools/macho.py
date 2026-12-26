@@ -56,6 +56,46 @@ def align_string_pool(path):
     return True
 
 
+def find_variable(path, where):
+    """Offset of a variable from the start of the program: by symbol, or by address for 8 bytes nothing else uses.
+
+    An address has to lie between the last variable of a writable segment and the segment's end. That space is there
+    because segments end on a page boundary; it holds zeros, and no part of the program refers to it.
+    """
+    data = Path(path).read_bytes()
+    offset, base, segments, symtab = 32, None, [], None
+    for _ in range(struct.unpack_from("<I", data, 16)[0]):
+        cmd, size = struct.unpack_from("<II", data, offset)
+        if cmd == 0x19:
+            name = data[offset + 8:offset + 24].rstrip(b"\0")
+            addr, length = struct.unpack_from("<QQ", data, offset + 24)
+            prot, count = struct.unpack_from("<iI", data, offset + 60)
+            ends = [sum(struct.unpack_from("<QQ", data, offset + 72 + 80 * i + 32)) for i in range(count)]
+            if name == b"__TEXT":
+                base = addr
+            if prot & 2 and ends:
+                segments.append((addr, max(ends), addr + length))
+        elif cmd == 2:
+            symtab = struct.unpack_from("<4I", data, offset + 8)
+        offset += size
+    if base is None or symtab is None:
+        raise ValueError(f"no program or symbol table: {Path(path).name}")
+    if isinstance(where, str):
+        symoff, nsyms, stroff, _ = symtab
+        found = {value for strx, kind, _, _, value in (struct.unpack_from("<IBBHQ", data, symoff + 16 * i) for i in range(nsyms))
+                 if not kind & 0xe0 and kind & 0x0e == 0x0e and data.startswith(where.encode() + b"\0", stroff + strx)}
+        if len(found) != 1:
+            raise ValueError(f"{where} is in {Path(path).name} {len(found)} times, expected once")
+        address = found.pop()
+        if not any(start <= address < end for start, end, _ in segments):
+            raise ValueError(f"{where} isn't a variable")
+    elif not any(end <= where and where + 8 <= last for _, end, last in segments) or where % 8:
+        raise ValueError(f"{where:#x} isn't free space after the variables of {Path(path).name}")
+    else:
+        address = where
+    return address - base
+
+
 def patch_instruction(path, symbol, old, new):
     """Replace one instruction, or a few in a row, inside one function of a thin arm64 binary.
 

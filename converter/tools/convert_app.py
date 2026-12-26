@@ -25,7 +25,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SHIM_DIR = os.path.join(HERE, "..", "shim")
 sys.path.insert(0, HERE)
 import gap  # noqa: E402
-from macho import align_string_pool, patch_instruction
+from macho import align_string_pool, find_variable, patch_instruction
 
 SDK = gap.SDK
 MACHO_MAGICS = {b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca"}
@@ -216,6 +216,32 @@ def function_patch(spec):
     return m[1], *([int(h[i:i + 8], 16) for i in range(0, len(h), 8)] for h in (m[2], m[3]))
 
 
+def game_variable(spec):
+    """"fps=_symbol" or "spare=0x105063f00" -> ("fps", "_symbol") or ("spare", 0x105063f00)"""
+    name, _, where = spec.partition("=")
+    if not name or not where:
+        raise argparse.ArgumentTypeError(f"{spec!r}: expected NAME=SYMBOL or NAME=0xADDRESS")
+    return name, int(where, 16) if where.startswith("0x") else where
+
+
+def picture(spec):
+    """"256x144-196" -> {"width": 256, "rows": 144, "mostRows": 196}"""
+    m = re.fullmatch(r"(\d+)x(\d+)-(\d+)", spec)
+    if not m or int(m[2]) > int(m[3]):
+        raise argparse.ArgumentTypeError(f"{spec!r}: expected WIDTHxROWS-MOST")
+    return dict(zip(("width", "rows", "mostRows"), map(int, m.groups())))
+
+
+def crop_image(spec):
+    """"256x16:0-49,100-156x8" -> {"width": 256, "height": 16, "keep": [[0, 49, 16], [100, 156, 8]]}, columns and rows"""
+    piece = r"(\d+)-(\d+)(?:x(\d+))?"
+    m = re.fullmatch(rf"(\d+)x(\d+):({piece}(?:,{piece})*)", spec)
+    keep = [[int(first), int(end), int(rows or m[2])] for first, end, rows in re.findall(piece, m[3])] if m else []
+    if not m or any(not first < end <= int(m[1]) or not 0 < rows <= int(m[2]) for first, end, rows in keep):
+        raise argparse.ArgumentTypeError(f"{spec!r}: expected WIDTHxHEIGHT:FIRST-END[xROWS],... inside the image")
+    return {"width": int(m[1]), "height": int(m[2]), "keep": keep}
+
+
 def app_icon(mac_app, mac_plist, background, out):
     """Puts the Mac app's own icon in `out` as an iOS app icon and returns the Info.plist entries for it."""
     name = mac_plist.get("CFBundleIconFile", "")
@@ -255,6 +281,12 @@ def main():
     ap.add_argument("--touch-controls", action="store_true", help="show on-screen buttons while no controller is connected")
     ap.add_argument("--patch-function", type=function_patch, action="append", default=[], metavar="SYMBOL=OLD:NEW",
                     help="replace instructions in a function of the main program; stops unless OLD is there exactly once")
+    ap.add_argument("--game-variable", type=game_variable, action="append", default=[], metavar="NAME=SYMBOL|0xADDRESS",
+                    help="tell the shims where a variable of the main program is, or 8 bytes after its last one that it doesn't use")
+    ap.add_argument("--picture", type=picture, metavar="WIDTHxROWS-MOST",
+                    help="draw as many rows as fit the screen; needs the variables rows and rows-down (AppKit_Picture.m)")
+    ap.add_argument("--crop-image", type=crop_image, metavar="WIDTHxHEIGHT:FIRST-END[xROWS],...",
+                    help="keep only these columns, and their top ROWS, of the game's one-colored image of that size (AppKit_CropImage.m)")
     ap.add_argument("--steam-cloud", metavar="FILE.json", help="keep saves in Steam Cloud; see ShimCloudConfig in shim/overrides/ShimCloud.h")
     ap.add_argument("--icon-background", default="000000", metavar="RRGGBB",
                     help="colour behind the Mac app's icon, since iOS icons can't be see-through (default black)")
@@ -319,6 +351,10 @@ def main():
             print(f"patched {symbol} at {patch_instruction(os.path.join(out, exe), symbol, old, new):#x}")
         except ValueError as e:
             sys.exit(f"--patch-function: {e}")
+    try:
+        variables = {name: find_variable(os.path.join(out, exe), where) for name, where in a.game_variable}
+    except ValueError as e:
+        sys.exit(f"--game-variable: {e}")
 
     # App libraries with a stand-in in shim/replace/<name>.m are rebuilt for iOS (none ship with this repo).
     for m in machos:
@@ -457,6 +493,12 @@ def main():
         plist["SHIMControllerKeys"] = a.controller_keys
     if a.touch_controls:
         plist["SHIMTouchControls"] = True
+    if variables:
+        plist["SHIMGameVariables"] = variables
+    if a.picture:
+        plist["SHIMPicture"] = a.picture
+    if a.crop_image:
+        plist["SHIMCropImage"] = a.crop_image
     if a.steam_cloud:
         plist["SHIMSteamCloud"] = json.load(open(a.steam_cloud))
         plist["UIApplicationShortcutItems"] = [{"UIApplicationShortcutItemType": "steam-cloud", "UIApplicationShortcutItemTitle": "Steam Cloud",

@@ -17,10 +17,23 @@
 // the bundle. Any path containing a key (case-insensitive) is rewritten from that point to
 // <home>/<value>. Covers the libc file calls Mac games use.
 
+// SHIM_SAVE_TEST="Library/Application Support/<maker>": the game reads and writes a fresh copy of that folder, so a test
+// can play without changing the real save. NULL without it.
+static NSString *SaveTest(void) {
+    const char *folder = getenv("SHIM_SAVE_TEST");
+    return folder && *folder ? @(folder) : nil;
+}
+
 static NSDictionary<NSString *, NSString *> *Redirects(void) {
     static NSDictionary *r;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ r = NSBundle.mainBundle.infoDictionary[@"SHIMPathRedirects"] ?: @{}; });
+    dispatch_once(&once, ^{
+        r = NSBundle.mainBundle.infoDictionary[@"SHIMPathRedirects"] ?: @{};
+        if (!SaveTest()) return;
+        NSMutableDictionary *more = [r mutableCopy];
+        more[[@"/" stringByAppendingString:SaveTest()]] = @"tmp/save-test";
+        r = more;
+    });
     return r;
 }
 
@@ -212,6 +225,13 @@ __attribute__((constructor)) static void HookChangeDir(void) {
     // The first mainBundle call checks files while holding a lock, and our stat asks for mainBundle
     // too, so with the hooks below in place that first call deadlocks. Get it done before them.
     (void)NSBundle.mainBundle;
+    if (SaveTest()) {
+        NSString *copy = [NSHomeDirectory() stringByAppendingPathComponent:@"tmp/save-test"];
+        [NSFileManager.defaultManager removeItemAtPath:copy error:NULL];
+        NSError *error;
+        BOOL ok = [NSFileManager.defaultManager copyItemAtPath:[NSHomeDirectory() stringByAppendingPathComponent:SaveTest()] toPath:copy error:&error];
+        NSLog(@"SHIM save test: the game uses a copy of %@%@", SaveTest(), ok ? @"" : [@", which couldn't be made: " stringByAppendingString:error.localizedDescription]);
+    }
     class_replaceMethod(NSFileManager.class, @selector(changeCurrentDirectoryPath:), (IMP)ShimChangeDir, "c@:@");
     class_replaceMethod(NSFileManager.class, @selector(fileExistsAtPath:), (IMP)ShimExists, "c@:@");
     class_replaceMethod(NSFileManager.class, @selector(fileExistsAtPath:isDirectory:), (IMP)ShimExistsDir, "c@:@^c");

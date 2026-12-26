@@ -202,20 +202,29 @@ static void PressForTest(NSUInteger button) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC * 15 / 100), dispatch_get_main_queue(), ^{ gTestButtons &= ~(1u << button); });
 }
 static void LivePress(CFNotificationCenterRef center, void *observer, CFStringRef name, const void *object, CFDictionaryRef info) {
-    NSUInteger button = [PadNames() indexOfObject:[(__bridge NSString *)name substringFromIndex:strlen("shim.pad.")]];
-    if (button != NSNotFound) dispatch_async(dispatch_get_main_queue(), ^{ PressForTest(button); });
+    NSArray<NSString *> *parts = [(__bridge NSString *)name componentsSeparatedByString:@"."];  // shim.pad.a, shim.pad.right.hold
+    NSUInteger button = [PadNames() indexOfObject:parts[2]];
+    BOOL hold = [parts.lastObject isEqual:@"hold"], release = [parts.lastObject isEqual:@"release"];
+    if (button == NSNotFound) return;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (hold) gTestButtons |= 1u << button;
+        else if (release) gTestButtons &= ~(1u << button);
+        else PressForTest(button);
+    });
 }
 
 // SHIM_PAD_TEST="a@10,down@14": press A 10 seconds after launch, then down at 14. Each lasts 0.15 s.
-// SHIM_PAD_TEST=live: press one with "devicectl device notification post --name shim.pad.a".
+// SHIM_PAD_TEST=live: press one with "devicectl device notification post --name shim.pad.a". Add .hold and later .release
+// to keep it down.
 static void RunPadTest(void) {
     const char *spec = getenv("SHIM_PAD_TEST");
     if (!spec || !*spec) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ LogSDLView(); });
     NSArray *names = PadNames();
     if (!strcmp(spec, "live")) {
-        for (NSString *name in names)
-            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, LivePress, (__bridge CFStringRef)[@"shim.pad." stringByAppendingString:name],
+        for (NSString *name in names) for (NSString *how in @[@"", @".hold", @".release"])
+            CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), NULL, LivePress,
+                                            (__bridge CFStringRef)[NSString stringWithFormat:@"shim.pad.%@%@", name, how],
                                             NULL, CFNotificationSuspensionBehaviorDeliverImmediately);
         return;
     }

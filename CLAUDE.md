@@ -29,6 +29,7 @@ Settings live in `.env` (copy `env.example`).
 
 - `converter/`: our copy of macos-on-ios (MIT), created by `setup.sh`. Edit and commit it here. `converter/UPSTREAM.txt` records the version
 - `converter/shim/overrides/<Library>.m` and `<Library>_*.m`: hand-written replacements for Mac-only libraries. A new file is picked up by name with no build changes
+- `.claude/skills/`: how to do the recurring jobs, with their scripts: `test-on-iphone`, `diagnose-game`, `patch-game-code`, `share-check`, `port-mac-game`
 - `reference/`: other projects, for reading only. Git-ignored
 - Build output goes to `~/Library/Caches/mina-ios`, outside the project, because it contains game files
 

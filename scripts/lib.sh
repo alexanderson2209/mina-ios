@@ -41,6 +41,15 @@ arm_adrp() { local pages=$((($2 >> 12) - ($3 >> 12))); printf '%08x' $((0x900000
 
 # The game draws 256x144 at a whole-number size and stretches that until it touches two edges of the screen, which leaves
 # bars above and below on an iPhone Duo or iPad.
+# picture_filters prints the options for the CRT, HD and LCD filters: the size of the game's own picture, and what our library
+# needs to take over the line "window border" in Options > Video (converter/shim/overrides/AppKit_Filters.m). No patches.
+picture_filters() {
+  local line=OptionsMenuControl
+  printf -- '--filters 256x144 --game-variable filter-line=__ZTV31%s_WindowBorder --game-variable window=__ZN10ycRenderer12s_mainWindowE ' "$line"
+  printf -- '--game-function filter-line-words=__ZN18%s17OnLanguageChangedEv --game-function filter-line-action=__ZN31%s_WindowBorder13ExecuteActionEj ' "$line" "$line"
+  printf -- '--game-function set-text=__ZN18ycTextRenderObject7SetTextEPKcij --game-function update-text=__ZN18ycTextRenderObject6UpdateEf'
+}
+
 # picture_rows MOST prints the converter options that let it draw as many rows as fit the screen, up to MOST. Our library
 # writes the number into the game's own variable (converter/shim/overrides/AppKit_Picture.m). Most of the game reads it
 # there. Game::PreUpdate and Game::Render have sums with a built-in 144 instead: window height / 144 (times 2^37/144, then

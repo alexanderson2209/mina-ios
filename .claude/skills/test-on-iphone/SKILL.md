@@ -28,6 +28,7 @@ Nothing in this project counts as fixed until it was seen on the phone. But the 
 | `RESIZE_TEST=1` | shrinks and restores the game four times, like folding the phone. Give it 46 seconds |
 | `RESIZE_TEST=2556x1179` | gives the game a window of that many pixels after 10 seconds, to see the picture on another device. It has to fit on the screen in use |
 | `FPS_TEST=120` | stands in for the game's Max FPS setting, without changing it |
+| `FILTER_TEST=CRT` | starts with that picture filter (`Off`, `CRT`, `HD`, `LCD`) and logs how long the graphics chip takes for each picture |
 | `BACKGROUND_TEST=1` | keeps the app awake after it's left, so the log shows what still runs. Leave and return with `xcrun devicectl device process launch --device "$UDID"` and `com.apple.Preferences`, then the game's own ID |
 | `SAVE=copy` | the game plays on a throwaway copy of the save, with Steam Cloud off. Use it for every test that goes past the title screen |
 | `LAG_TEST=1` | lets `$P lag down.up.60` time button presses until the screen shows them. Use it with `SAVE=copy PAD_TEST=live`, in the pause menu, where nothing else moves |

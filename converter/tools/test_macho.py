@@ -232,6 +232,11 @@ class FindVariableTests(unittest.TestCase):
     def test_finds_a_variable_by_name(self):
         self.assertEqual(find_variable(self.path, "_rows"), 0x4008)
 
+    def test_finds_a_function_by_name(self):
+        self.assertEqual(find_variable(self.path, "_code", code=True), 0x10)
+        with self.assertRaises(ValueError):
+            find_variable(self.path, "_rows", code=True)
+
     def test_accepts_free_space_after_the_variables(self):
         self.assertEqual(find_variable(self.path, 0x100004010), 0x4010)
 

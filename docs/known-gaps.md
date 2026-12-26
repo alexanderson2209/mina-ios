@@ -103,11 +103,11 @@ Checked against our own copy of the game on 25 December 2026 by reading its code
 
 **Seen on the iPhone: a short switch works.** The game came back after 6 seconds in the background. Longer switches haven't been measured.
 
-- **Seen on the iPhone: nothing is drawn in the background.** Leaving the app starts a Steam Cloud upload that can keep it awake for about 18 seconds, and the game would have gone on drawing. `AppKit_Background.m` holds its one drawing thread in `nextDrawable`, and the game's logic then waits for that thread. Kept awake on purpose for 8 seconds, the game went from 60 fps and 19% of a core to 0 fps and 0 to 1%, and came back at 60 when reopened. Blocking the event poll, as `reference/hades2-ios` does, wouldn't be enough, because this game runs and draws on threads of its own. Not tried yet: a real upload during the pause.
+- **Seen on the iPhone: nothing is drawn in the background.** Leaving the app starts a Steam Cloud upload that can keep it awake for about 18 seconds, and the game would have gone on drawing. `AppKit_Background.m` holds its one drawing thread in `nextDrawable`, and the game's logic then waits for that thread. Kept awake on purpose for 8 seconds, the game went from 60 fps and 19% of a core to 0 fps and 0 to 1%, and came back at 60 when reopened. Blocking the event poll, as `reference/hades2-ios` does, wouldn't be enough, because this game runs and draws on threads of its own. A real upload went through during the pause.
 
 ## 9. Steam Cloud saves
 
-**Seen on the iPhone:** the sign-in offer, and the game starting after it. The user signed in with a real account and approved the first upload, and quitting from the title's Exit uploads the save. **Not tried yet:** the upload on leaving without quitting, the two-minute upload, and a download on a computer.
+**Seen on the iPhone:** the sign-in offer, and the game starting after it. The user signed in with a real account and approved the first upload, and quitting from the title's Exit uploads the save. So do the check every two minutes during play and leaving the game without quitting, even when it's then closed by force. **Not tried yet:** a download on a computer.
 
 - **Seen on the iPhone: the game quits with `_Exit`** (in `Game::Shutdown`), which skips `atexit`, so the user's first quit uploaded nothing. The `libSystem` shim now calls `ShimBeforeExit` first. It took 5 seconds.
 - What the sync did is in `Library/Application Support/SteamCloud/log.txt` in the app's folder, without account details. `last-sync.json` next to it has the checksums Steam confirmed.

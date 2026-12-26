@@ -56,8 +56,9 @@ def align_string_pool(path):
     return True
 
 
-def find_variable(path, where):
+def find_variable(path, where, code=False):
     """Offset of a variable from the start of the program: by symbol, or by address for 8 bytes nothing else uses.
+    With code=True, that of a function, only by symbol.
 
     An address has to lie between the last variable of a writable segment and the segment's end. That space is there
     because segments end on a page boundary; it holds zeros, and no part of the program refers to it.
@@ -72,7 +73,7 @@ def find_variable(path, where):
             prot, count = struct.unpack_from("<iI", data, offset + 60)
             ends = [sum(struct.unpack_from("<QQ", data, offset + 72 + 80 * i + 32)) for i in range(count)]
             if name == b"__TEXT":
-                base = addr
+                base, text = addr, (addr, addr + length)
             if prot & 2 and ends:
                 segments.append((addr, max(ends), addr + length))
         elif cmd == 2:
@@ -87,7 +88,9 @@ def find_variable(path, where):
         if len(found) != 1:
             raise ValueError(f"{where} is in {Path(path).name} {len(found)} times, expected once")
         address = found.pop()
-        if not any(start <= address < end for start, end, _ in segments):
+        if code and not text[0] <= address < text[1]:
+            raise ValueError(f"{where} isn't a function")
+        if not code and not any(start <= address < end for start, end, _ in segments):
             raise ValueError(f"{where} isn't a variable")
     elif not any(end <= where and where + 8 <= last for _, end, last in segments) or where % 8:
         raise ValueError(f"{where:#x} isn't free space after the variables of {Path(path).name}")

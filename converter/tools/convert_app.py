@@ -232,6 +232,14 @@ def picture(spec):
     return dict(zip(("width", "rows", "mostRows"), map(int, m.groups())))
 
 
+def size(spec):
+    """"256x144" -> {"width": 256, "height": 144}"""
+    m = re.fullmatch(r"([1-9]\d*)x([1-9]\d*)", spec)
+    if not m:
+        raise argparse.ArgumentTypeError(f"expected WIDTHxROWS: {spec}")
+    return {"width": int(m[1]), "height": int(m[2])}
+
+
 def crop_image(spec):
     """"256x16:0-49,100-156x8" -> {"width": 256, "height": 16, "keep": [[0, 49, 16], [100, 156, 8]]}, columns and rows"""
     piece = r"(\d+)-(\d+)(?:x(\d+))?"
@@ -283,6 +291,10 @@ def main():
                     help="replace instructions in a function of the main program; stops unless OLD is there exactly once")
     ap.add_argument("--game-variable", type=game_variable, action="append", default=[], metavar="NAME=SYMBOL|0xADDRESS",
                     help="tell the shims where a variable of the main program is, or 8 bytes after its last one that it doesn't use")
+    ap.add_argument("--game-function", metavar="NAME=SYMBOL", action="append", default=[], type=game_variable,
+                    help="tell the shims where a function of the main program is")
+    ap.add_argument("--filters", type=size, metavar="WIDTHxROWS",
+                    help="offer CRT, HD and LCD filters for a game with that many pixels, in its own menu (AppKit_Filters.m)")
     ap.add_argument("--picture", type=picture, metavar="WIDTHxROWS-MOST",
                     help="draw as many rows as fit the screen; needs the variables rows and rows-down (AppKit_Picture.m)")
     ap.add_argument("--crop-image", type=crop_image, metavar="WIDTHxHEIGHT:FIRST-END[xROWS],...",
@@ -353,8 +365,9 @@ def main():
             sys.exit(f"--patch-function: {e}")
     try:
         variables = {name: find_variable(os.path.join(out, exe), where) for name, where in a.game_variable}
+        variables |= {name: find_variable(os.path.join(out, exe), where, code=True) for name, where in a.game_function}
     except ValueError as e:
-        sys.exit(f"--game-variable: {e}")
+        sys.exit(f"--game-variable or --game-function: {e}")
 
     # App libraries with a stand-in in shim/replace/<name>.m are rebuilt for iOS (none ship with this repo).
     for m in machos:
@@ -499,6 +512,8 @@ def main():
         plist["SHIMPicture"] = a.picture
     if a.crop_image:
         plist["SHIMCropImage"] = a.crop_image
+    if a.filters:
+        plist["SHIMFilters"] = a.filters
     if a.steam_cloud:
         plist["SHIMSteamCloud"] = json.load(open(a.steam_cloud))
         plist["UIApplicationShortcutItems"] = [{"UIApplicationShortcutItemType": "steam-cloud", "UIApplicationShortcutItemTitle": "Steam Cloud",

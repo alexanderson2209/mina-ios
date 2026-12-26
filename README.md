@@ -4,7 +4,37 @@ Getting the Mac version of Mina the Hollower to run on an iPhone or iPad you own
 
 **Status:** the game runs on an iPhone Duo with iOS 27: picture, sound, controllers, touch controls and Steam Cloud saves. No other device has been tried. `docs/plan.md` has what's left.
 
+![The game on an open iPhone Duo: Mina in the Blighted Docks](docs/images/game.jpg)
+
 Without a Mac or this project: `scripts/pack.sh` makes a small zip with a script that turns someone's own copy of the game into an app they sign and install themselves. See `ipa/README.txt`. It works on Windows 11 and on a Mac; Linux hasn't been tried yet.
+
+## Made for the phone's screen
+
+The game draws as many rows as the open screen has room for, and the status bar lies on top of the world.
+
+![Before: black above the world and behind the status bar. Now: the world fills the screen](docs/images/status-bar.jpg)
+
+Without a controller, touch buttons appear. They disappear as soon as one is connected.
+
+![The touch buttons on the game's first scene](docs/images/touch-controls.jpg)
+
+## Picture filters
+
+Three optional looks, switched in the game under Options > Video > Filter with left, right or A. Off shows the game's picture as it is.
+
+![The Filter line in the game's video options, with CRT on](docs/images/filter-menu.jpg)
+
+![The same scene with the filter off, and with the CRT, HD and LCD filters](docs/images/filters.jpg)
+
+- **CRT**: glowing lines with fine color stripes and a soft glow, like an old TV
+- **HD**: smooths round and slanted shapes and keeps most straight edges
+- **LCD**: a fine pixel grid, like an old handheld
+
+Up close, at the phone's real pixel size:
+
+![Close-up of the four versions](docs/images/filters-closeup.jpg)
+
+The game keeps its 120 fps with each of them. (The last two pictures were made on a Mac, by running the same filters over a screenshot from the iPhone.)
 
 ## You need
 

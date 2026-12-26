@@ -65,6 +65,7 @@ An ownership or DRM check is never a fault to fix. Stop and tell the user.
 1. Run the tests that touch what you changed. Independent ones can run at the same time:
    - `cd converter/tools && python3 -m unittest test_macho` for the converter
    - `converter/tools/test_steam_cloud.sh` for the Steam Cloud rules
+   - `converter/tools/test_filters.sh` for the picture filters
    - `cd ipa && python3 test_make_ipa.py` for the script for other people
 2. See it on the phone, and measure that fps and memory are as before.
 3. Update the gap in `docs/known-gaps.md` (Seen, Predicted or Unknown), and say what was tried and didn't help.

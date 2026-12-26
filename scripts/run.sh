@@ -27,7 +27,7 @@ leak="__ZN11ycGpuBuffer6UploadEPv=370800e8:d503201f"
 # shown; this goes on to where closing it leads. Steam is still reported as missing.
 notice="__ZN20MessagePromptManager6UpdateEf=321f0108f0026129b90d5128b0026148:321f0108f0026129b90d512814000075"
 # 4494a5 is the teal of the game's menu frames; Mina's black outline disappears on black.
-export CONVERT_ARGS="--touch-controls --steam-cloud ../../scripts/steam-cloud.json --icon-background 4494a5 --patch-function $leak --patch-function $notice $(picture_rows "${ROWS:-196}") --game-variable fps=__ZN12_GLOBAL__N_111s_targetFPSE ${CONVERT_ARGS:-}"
+export CONVERT_ARGS="--touch-controls --steam-cloud ../../scripts/steam-cloud.json --icon-background 4494a5 --patch-function $leak --patch-function $notice $(picture_rows "${ROWS:-196}") --game-variable fps=__ZN12_GLOBAL__N_111s_targetFPSE $(picture_filters) ${CONVERT_ARGS:-}"
 [ -n "${HUD:-}" ] || CONVERT_ARGS="$CONVERT_ARGS --no-metal-hud"
 mkdir -p "$T" "$ROOT/logs"
 [ -z "${PAD_TEST:-}${RESIZE_TEST:-}" ] || CLOUD="${CLOUD:-off}"

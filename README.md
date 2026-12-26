@@ -4,7 +4,7 @@ Getting the Mac version of Mina the Hollower to run on an iPhone or iPad you own
 
 **Status:** the game runs on an iPhone Duo with iOS 27: picture, sound, controllers, touch controls and Steam Cloud saves. No other device has been tried. `docs/plan.md` has what's left.
 
-Without a Mac or this project: `scripts/pack.sh` makes a small zip with a script that turns someone's own copy of the game into an app they sign and install themselves. See `ipa/README.txt`. It hasn't been tried on Windows or Linux yet.
+Without a Mac or this project: `scripts/pack.sh` makes a small zip with a script that turns someone's own copy of the game into an app they sign and install themselves. See `ipa/README.txt`. It works on Windows 11 and on a Mac; Linux hasn't been tried yet.
 
 ## You need
 

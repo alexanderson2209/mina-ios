@@ -15,7 +15,8 @@
   - [x] a. The script makes the same app as the converter, without Xcode or a Mac's tools (`ipa/compare.py`, run by `pack.sh` every time).
   - [x] b. Download from Steam with DepotDownloader, with the user's account.
   - [x] c. Install the `.ipa` with one of the signing tools and play it: Feather. iloader and Sideloadly haven't been tried.
-  - [ ] d. Run it on real Windows and Linux.
+  - [x] d. Run it on real Windows: Windows 11, x64, Python 3.15.
+  - [ ] Run it on real Linux.
   - [ ] e. Publish it, when the user asks. `CLAUDE.md` now allows sharing our own work and says what never goes out. The license of hades2-ios is in the project and the zip, because the Steam Cloud and audio shims adapt its code. Before the first upload: check the exact contents.
   - Set aside, not deleted: converting and signing on the phone itself (`converter/on-phone/`, end of gap 10).
 
@@ -31,6 +32,7 @@ Answered: the game works with the phone folded or open, the Steam copy runs with
 
 Newest first: date, what changed, what happened on the device, what's next.
 
+- 2026-12-25: **The script works on Windows 11** (x64, Python 3.15.2), run by another Claude session on the user's PC: download from Steam and `Mina.ipa` in 87 seconds, including the user's `y` and scan. The app is the same as the Mac's: 124 of 128 files are identical, and the four icons have the same pixels. The code to scan showed correctly in the Windows console, and no sign-in was left behind. Installing that file from Windows hasn't been tried. Next: Linux, and Sideloadly or iloader.
 - 2026-12-25: **`Mina.ipa` works with Feather**, confirmed by the user on the iPhone: import, signing and install went through, and the game plays with sound. Next: someone runs the zip on Windows and on Linux.
 - 2026-12-25: **Real Steam download works** (on the Mac): the user scanned the code, 777 MB came down, and the script made the same `Mina.ipa` as from the installed game, byte for byte, in about two minutes altogether. DepotDownloader left the sign-in on the computer, so the script now removes it. Next: the user tries Feather.
 - 2026-12-25: At the user's request `make_ipa.py` has two options: `--ipa` for the unsigned app, `--install` to sign and install it from a Mac with Xcode. **Seen on the iPhone:** installed over the first `Mina IPA` in 32 seconds, and it runs at 60 fps. Next: Feather, then a real download from Steam.

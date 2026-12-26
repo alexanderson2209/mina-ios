@@ -2,7 +2,7 @@
 
 Goal: run the user's own Mac copy of Mina the Hollower on their own iPhone or iPad, by converting the Mac app rather than recompiling it (there is no source code).
 
-Nothing here has been run yet. Everything in `docs/` comes from reading source code and other people's notes, so treat it as a starting hypothesis and trust what the device logs say over what the docs say.
+The game runs on an iPhone Duo with iOS 27: picture, sound, controllers, touch controls and Steam Cloud saves. `docs/journey.md` tells how it got there, and `docs/plan.md` has what's left. Some notes in `docs/` are still predictions from reading source code, so trust what the device logs say over what the docs say.
 
 ## Read first
 

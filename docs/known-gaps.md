@@ -57,7 +57,7 @@ Checked against our own copy of the game on 25 December 2026 by reading its code
 
 ## 5. Controllers don't work at all
 
-**Predicted, high confidence.**
+**Seen on the iPhone, fixed.** The prediction was right, and there was a second cause (below).
 
 - **Why:** SDL2 normally has three ways to read a controller on the Mac. The one that uses Apple's GameController framework is compiled out of this game (`IOS_JoystickInit` does nothing, and nothing links GameController). The other two open the hardware through `IOHIDManager`, which iOS doesn't allow ordinary apps to do for controllers.
 - **Seen on the iPhone, fixed:** an 8BitDo Ultimate MG connected, but no press reached the game. A method trace showed UIKit getting every press and passing it up to UIApplication, where it was dropped because GameController had never registered for controller events (`-[UIApplication _setHIDGameControllerEventObserver:onQueue:]`). GameController's launch work waits in the main queue, and SDL runs that queue while looking for controllers, which was before the first event poll started UIKit. So there was no UIApplication to register with.

@@ -7,7 +7,7 @@ An arm64 Mac program and an arm64 iPhone program use the same instructions. iOS 
 3. For each Mac-only library, add a small stand-in (a "shim") that passes through to the iOS version and fills in what's missing.
 4. Sign it with your own developer certificate and install it.
 
-The game's own code isn't changed.
+The game's own code is changed in only ten short places: a memory leak, a message at every start, and the height of the picture. `scripts/run.sh` and `scripts/lib.sh` explain each one.
 
 ## The converter: macos-on-ios
 

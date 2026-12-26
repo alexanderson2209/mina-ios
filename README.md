@@ -27,6 +27,7 @@ Without a Mac or this project: `scripts/pack.sh` makes a small zip with a script
 | | |
 |---|---|
 | `CLAUDE.md` | Instructions Claude Code reads automatically |
+| `docs/journey.md` | How this app was made, wrong turns included. Start here to understand the project |
 | `docs/game.md` | What the Mac game is made of |
 | `docs/approach.md` | How the conversion works, and the alternatives |
 | `docs/known-gaps.md` | What will probably break, and the likely fix for each |

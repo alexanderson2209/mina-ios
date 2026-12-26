@@ -1,0 +1,17 @@
+.env
+.DS_Store
+reference/
+logs/
+reports/
+
+# Game files, builds and signing material never belong in git
+*.app/
+*.ipa
+*.pkg
+*.yc
+*.metallib
+*.mobileprovision
+*.p12
+*.cer
+*.xcarchive
+__pycache__/

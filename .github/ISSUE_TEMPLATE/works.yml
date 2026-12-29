@@ -1,0 +1,23 @@
+name: It works here
+description: Tell others which device, computer or signing tool works
+title: "Works: "
+body:
+  - type: input
+    id: device
+    attributes:
+      label: Device and iOS version
+      placeholder: iPad Air (M2), iOS 27.3
+    validations:
+      required: true
+  - type: input
+    id: computer
+    attributes:
+      label: Computer and signing tool
+      placeholder: Ubuntu 26.04, iloader
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything others should know?
+      placeholder: Black bars, frame rate, how long you played

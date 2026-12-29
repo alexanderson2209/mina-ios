@@ -1,0 +1,46 @@
+name: Something doesn't work
+description: The script fails, the app won't install or start, or the game misbehaves
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is public. Please don't attach `Mina.ipa`, files of the game or saves, and take account names out of any text you paste.
+  - type: input
+    id: device
+    attributes:
+      label: Device and iOS version
+      placeholder: iPhone 16, iOS 27.3
+    validations:
+      required: true
+  - type: dropdown
+    id: computer
+    attributes:
+      label: Your computer
+      options: [Windows, Mac, Linux]
+    validations:
+      required: true
+  - type: input
+    id: signing
+    attributes:
+      label: How did you install the app?
+      placeholder: Xcode, Feather, iloader, Sideloadly, or not that far yet
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What the script printed, if it failed there
+      render: text
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send it
+      options:
+        - label: I own the game on Steam
+          required: true
+        - label: There are no files of the game, saves, passwords or account names in this report
+          required: true

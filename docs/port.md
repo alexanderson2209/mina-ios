@@ -75,7 +75,7 @@ The filters up close, at the phone's real pixel size:
 **In general**
 
 - It's unofficial. An update of iOS or of the game can break it, and Yacht Club Games can't help you with it.
-- Running the game this way may be against the terms of the game or of Steam. That's between you and them.
+- [Steam's agreement](https://store.steampowered.com/subscriber_agreement/) (section 2G) says that you may not change or reverse engineer a game, except where the law allows it. This port changes your copy, as mods do. Whether you do that with your account is your decision.
 - You can't share the finished app, because it contains the game.
 
 ## Steam Cloud saves

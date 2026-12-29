@@ -57,6 +57,8 @@ Switch them in the game: **Options > Video > Filter**. ([Close-up](docs/port.md#
 
 **Is this piracy?** No. It only works with a copy that you own, and doesn't touch any ownership check or copy protection. The finished app contains your copy of the game, so please don't share it.
 
+**Is it allowed?** We can't promise that. [Steam's agreement](https://store.steampowered.com/subscriber_agreement/) says that you may not change or reverse engineer a game, except where the law allows it, and this port changes 27 instructions in your copy. Mods do much the same. We know of no rule by Yacht Club Games about ports or mods. It's your account, so it's your decision.
+
 **Can I just download the finished app?** No, for the same reason.
 
 **Does it work with the GOG version?** Not at the moment. The script only accepts the Steam version it was made for.
@@ -89,4 +91,4 @@ Switch them in the game: **Options > Video > Filter**. ([Close-up](docs/port.md#
   - The [CRT](https://www.nexusmods.com/minathehollower/mods/1), [HD](https://www.nexusmods.com/minathehollower/mods/2) and [LCD](https://www.nexusmods.com/minathehollower/mods/4) mods by BonusJZ: the three filters.
 - The HD filter also uses ideas from Hyllian's xBR.
 
-The code is under the [MIT license](LICENSE), and so are [macos-on-ios](converter/LICENSE) and [hades2-ios](converter/LICENSE-hades2-ios.txt). That doesn't cover the game. The screenshots show Mina the Hollower, which belongs to Yacht Club Games. All names and trademarks belong to their owners.
+The code is under the [MIT license](LICENSE), and so are [macos-on-ios](converter/LICENSE) and [hades2-ios](converter/LICENSE-hades2-ios.txt). That doesn't cover the game, or the screenshots in `docs/images` and `docs/web`: they show Mina the Hollower, which belongs to Yacht Club Games. If you hold rights to something here and want it changed or removed, please [open an issue](https://github.com/alexanderson2209/mina-ios/issues). All names and trademarks belong to their owners.

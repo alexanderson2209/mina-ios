@@ -52,6 +52,6 @@ They prove the program can run away from macOS, and they document it well. None 
 
 - [PortMaster](https://github.com/PortsMaster/PortMaster-New/tree/main/ports/mina): Linux handhelds. Loads the Mac program directly and replaces its graphics.
 - [mina-recomp](https://github.com/HenryKun55/mina-recomp): PS Vita. Translates the arm64 code to C.
-- [mina-hollower-android](https://github.com/GASQBDUV/mina-hollower-android): Android. Appeared in search on 25 December 2026, but the page wouldn't open.
+- [mina-hollower-android](https://github.com/GASQBDUV/mina-hollower-android): Android. Appeared in search on 25 December 2026, but the page is gone (404). We don't know why.
 
 Separately, [nxnative](https://github.com/InfernoWolf19/nxnative) lists the Switch 2 version among games it runs on iPhone. It needs your own Switch game dump, so it's a different route.

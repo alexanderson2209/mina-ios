@@ -56,17 +56,23 @@ for (const box of all(".compare")) {
   move(at);
 }
 
-// The first one shows by itself, once, what the line does
-if (draw && !calm.matches) {
-  hero.move(96);
-  await Promise.all([picture("ship"), hero.render()]);
-  const start = performance.now() + 500, slide = now => {
-    const t = Math.max(0, Math.min(1, (now - start) / 1300));
-    if (hero.touched) return;
-    hero.move(96 - 50 * (1 - (1 - t) ** 3));
-    if (t < 1) requestAnimationFrame(slide);
-  };
-  requestAnimationFrame(slide);
+// Each one shows by itself, once, what the line does: the first at the start, the other when it comes into view
+if (!calm.matches) for (const box of all(".compare")) {
+  if (!draw && box === hero) continue;
+  const from = 96, to = +box.dataset.at;
+  box.move(from);
+  const seen = new Promise(done => new IntersectionObserver((entries, watch) => {
+    if (entries.some(e => e.isIntersecting)) { watch.disconnect(); done(); }
+  }, { threshold: .7 }).observe(box));
+  Promise.all([seen, box.render()]).then(() => {
+    const start = performance.now() + 500, slide = now => {
+      if (box.touched) return;
+      const t = Math.max(0, Math.min(1, (now - start) / 1300));
+      box.move(to + (from - to) * (1 - t) ** 3);
+      if (t < 1) requestAnimationFrame(slide);
+    };
+    requestAnimationFrame(slide);
+  });
 }
 const choices = all(".choices button");
 for (const button of choices) button.addEventListener("click", () => {

@@ -52,8 +52,13 @@ nav a { text-decoration: none; padding: 10px 0; line-height: 24px } nav a:hover 
 .glass img, .glass canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; pointer-events: none }
 .flat { box-shadow: 0 0 0 4px var(--ink), 12px 14px 0 4px rgb(0 0 0 / .38) }
 img.flat { width: 100%; height: auto }
-.line { position: absolute; top: 0; bottom: 0; left: calc(var(--at, 50) * 1%); width: 4px; margin-left: -2px; background: var(--bone); pointer-events: none }
-.line::after { content: ""; position: absolute; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px; background: var(--bone) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%2308161e' d='M4 2v7H3V8H2V6H1V5h1V3h1V2zM7 2v7h1V8h1V6h1V5H9V3H8V2z'/%3E%3C/svg%3E"); clip-path: polygon(4px 0, 40px 0, 40px 4px, 44px 4px, 44px 40px, 40px 40px, 40px 44px, 4px 44px, 4px 40px, 0 40px, 0 4px, 4px 4px) }
+/* The line to drag. --grip keeps its handle off the characters. currentColor, because dark mode extensions darken light backgrounds but leave that one alone */
+.line { position: absolute; top: 0; bottom: 0; left: calc(var(--at, 50) * 1%); width: 6px; margin-left: -3px; color: var(--bone); background: currentColor; pointer-events: none; filter: drop-shadow(3px 0 var(--ink)) drop-shadow(-3px 0 var(--ink)) drop-shadow(0 3px var(--ink)) drop-shadow(0 -3px var(--ink)) }
+.line::before, .line::after { content: ""; position: absolute; top: var(--grip, 50%); left: 50%; translate: -50% -50%; clip-path: polygon(4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px), 0 4px, 4px 4px) }
+.phone .line { --grip: 74% }
+.line::before { width: 60px; height: 60px; background: currentColor }
+.line::after { width: 52px; height: 52px; background: var(--red) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 11 11' shape-rendering='crispEdges'%3E%3Cpath fill='%23f6ecd9' d='M4 2v7H3V8H2V6H1V5h1V3h1V2zM7 2v7h1V8h1V6h1V5H9V3H8V2z'/%3E%3C/svg%3E") center / 44px no-repeat }
+.compare:hover .line::after { background-color: #f0304c }
 .glass input { position: absolute; inset: auto 0 0; width: 100%; height: 44px; margin: 0; opacity: 0; pointer-events: none }
 .glass:has(input:focus-visible) { outline: 3px solid var(--brass); outline-offset: 5px }
 .tag { position: absolute; top: 14px; font-size: 20px; line-height: 20px; padding: 6px 8px 8px; background: rgb(8 22 30 / .86); color: var(--bone); pointer-events: none }
@@ -136,6 +141,7 @@ footer { background: var(--ink); font-size: 15px; padding-block: 44px 56px !impo
   .phone-figure figcaption { flex-direction: column; align-items: flex-start }
   .panel ol, .limits ul, footer { grid-template-columns: minmax(0, 1fr) }
   .tag { top: 10px }
+  .line::before { width: 48px; height: 48px } .line::after { width: 40px; height: 40px; background-size: 33px }
 }
 @media (max-width: 370px) { :root { --h1: 30px } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }

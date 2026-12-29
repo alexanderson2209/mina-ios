@@ -43,7 +43,7 @@ Installing again over the same app keeps the save. Deleting the app deletes it.
 | Where | What |
 |---|---|
 | `converter/shim/overrides/<Library>.m`, `<Library>_*.m` | Our replacements for Mac libraries. A new file is picked up by its name |
-| `scripts/lib.sh`, `scripts/run.sh` | The ten patches to the game's program, each explained |
+| `scripts/lib.sh`, `scripts/run.sh` | The eleven patches to the game's program, each explained |
 | `converter/tools/convert_app.py` | The converter. `--help` lists its options, and `CONVERT_ARGS` passes them on |
 | `ipa/make_ipa.py` | The script for players, in plain Python |
 | `scripts/steam-cloud.json` | Which saves are synced, and copied for "Restore a Save" |

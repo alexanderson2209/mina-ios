@@ -36,7 +36,7 @@ Tell the user the verdict, the biggest risk and what's unknown before you build 
 - Carry over the rules from `CLAUDE.md`: read-only install, nothing of the game in git, a save is backed up before every install.
 - Write down the failures you expect, in the order they should appear, as `docs/known-gaps.md` does. Mark facts as Seen, Predicted or Unknown.
 
-What only fits Mina, and must not be copied over: the ten patches (`scripts/run.sh`, `scripts/lib.sh`), `scripts/steam-cloud.json`, the save folder and program name in `test-on-iphone/scripts/phone.sh`, and everything in `ipa/` that is tied to one Steam build.
+What only fits Mina, and must not be copied over: the eleven patches (`scripts/run.sh`, `scripts/lib.sh`), `scripts/steam-cloud.json`, the save folder and program name in `test-on-iphone/scripts/phone.sh`, and everything in `ipa/` that is tied to one Steam build.
 
 ## 3. Go in this order
 

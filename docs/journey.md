@@ -208,7 +208,7 @@ This is advice from one game, not a tested recipe.
 | [AppKit_SteamCloudCore.m](../converter/shim/overrides/AppKit_SteamCloudCore.m) | Steam Cloud: the rules and the connection |
 | [convert_app.py](../converter/tools/convert_app.py) | The converter, on a Mac |
 | [macho.py](../converter/tools/macho.py) | The same changes to program files in plain Python |
-| [scripts/run.sh](../scripts/run.sh), [lib.sh](../scripts/lib.sh) | Build, install and launch; the ten patches, explained |
+| [scripts/run.sh](../scripts/run.sh), [lib.sh](../scripts/lib.sh) | Build, install and launch; the eleven patches, explained |
 | [AppKit_Filters.m](../converter/shim/overrides/AppKit_Filters.m) | The filters' switch in the game's menu; the looks are in `AppKit_FilterShaders.m` |
 | [ipa](../ipa) | The script for other people, its guide and its tests |
 | [CLAUDE.md](../CLAUDE.md) | The project's rules. AI agents should read this first |

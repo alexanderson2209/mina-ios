@@ -1,17 +1,26 @@
 .env
+.env.*
 .DS_Store
 reference/
 logs/
+*.log
+*.ips
 reports/
 
 # Game files, builds and signing material never belong in git
 *.app/
+Payload/
 *.ipa
 *.pkg
 *.yc
+backups/
+*.zip
 *.metallib
 *.mobileprovision
 *.p12
 *.cer
+*.pem
+*.key
+*.p8
 *.xcarchive
 __pycache__/

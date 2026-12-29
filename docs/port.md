@@ -9,7 +9,7 @@ A summary for players: what's different from the Mac version, what you gain, and
 The Mac version's own program runs on the iPhone. It isn't rewritten, emulated or streamed. That works because a modern Mac and an iPhone use the same kind of processor and the same graphics system.
 
 - **Around the game,** 12 small libraries of ours answer the questions the game would normally ask a Mac.
-- **In the game's program,** only 27 instructions in 10 places are different: one place for a memory leak, one for a message, eight for a taller picture.
+- **In the game's program,** only 28 instructions in 11 places are different: one place for a memory leak, one for a message, nine for a taller picture.
 - **While it runs,** our libraries also set a few of the game's own values, such as the picture height, and take over one line in the video menu.
 
 Your Steam copy is never changed. All of this happens in the new app.
@@ -20,7 +20,7 @@ Your Steam copy is never changed. All of this happens in the new app.
 |---|---|---|
 | **Picture** | 16:9, so an iPhone Duo or iPad shows black bars | Shows more rows of the world, as many as fit. On the open Duo it fills the screen: 180 rows instead of 144 |
 | **Status bar** | On a black strip | On top of the world, dark only behind its parts, and clear of the screen's round corners |
-| **Small rooms** | Fill the space above the status bar | Centered, with the background or black around them |
+| **Small rooms** | Fill the space above the status bar | Centered, with the world around them |
 | **Filters** | None | Optional CRT, HD and LCD looks, switched in the video menu |
 | **Frame rate** | The game's Max FPS setting | The same setting. iOS is asked for 120 Hz while it's above 60 |
 | **Touch** | None | Stick and buttons on the screen while no controller is connected |
@@ -67,7 +67,7 @@ The filters up close, at the phone's real pixel size:
 - **No Steam features apart from cloud saves:** no achievements, no overlay, no play time.
 - **No rumble.** Only an 8BitDo controller has been tried. PlayStation and Switch Pro controllers should work, but nobody has checked. Neither has anyone tried a keyboard.
 - **The touch buttons** have only been tested with automated presses, not by playing a whole session with thumbs.
-- **You see more than the designers planned.** Most of what we checked looks right, but we haven't seen every boss room, conversation and map. A room can have black around it.
+- **You see more than the designers planned.** Most of what we checked looks right, but we haven't seen every boss room, conversation and map. Around a small room you see parts of the rooms next to it, or black where there is nothing.
 - **Long iPhones keep bars at the left and right,** because the picture isn't wider than on a Mac. On an iPhone 16 it would cover about 81% of the screen. That is calculated, not tried.
 - **HD filter:** some slanted shapes look odd, such as the slash in the zeros of the status bar.
 - **Long sessions:** the longest one measured took six minutes, with steady memory and no heating. An hour hasn't been measured.

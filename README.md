@@ -57,7 +57,7 @@ Switch them in the game: **Options > Video > Filter**. ([Close-up](docs/port.md#
 
 **Is this piracy?** No. It only works with a copy that you own, and doesn't touch any ownership check or copy protection. The finished app contains your copy of the game, so please don't share it.
 
-**Is it allowed?** We can't promise that. [Steam's agreement](https://store.steampowered.com/subscriber_agreement/) says that you may not change or reverse engineer a game, except where the law allows it, and this port changes 27 instructions in your copy. Mods do much the same. We know of no rule by Yacht Club Games about ports or mods. It's your account, so it's your decision.
+**Is it allowed?** We can't promise that. [Steam's agreement](https://store.steampowered.com/subscriber_agreement/) says that you may not change or reverse engineer a game, except where the law allows it, and this port changes 28 instructions in your copy. Mods do much the same. We know of no rule by Yacht Club Games about ports or mods. It's your account, so it's your decision.
 
 **Can I just download the finished app?** No, for the same reason.
 

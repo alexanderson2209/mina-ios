@@ -40,7 +40,7 @@ $G calls 'ycRenderWindow::InitSwapChain'
 
 - Never remove, fake or work around a Steam ownership or DRM check. "Steam Not Found" was only skipped after the code showed that it's a notice: the game had already gone on with local saves, and it's still told that Steam is missing.
 - What `gamecode.sh` prints is the game's code. Don't put it into the project, notes, commits or uploads. Describe it in words and name the function.
-- The one exception is the patch list itself. `CLAUDE.md` states its size (110 bytes in 10 places). If your patches change that, tell the user the new numbers and ask before changing the rule.
+- The one exception is the patch list itself. `CLAUDE.md` states its size (112 bytes in 11 places). If your patches change that, tell the user the new numbers and ask before changing the rule.
 
 ## When a game update stops the build
 

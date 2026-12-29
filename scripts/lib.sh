@@ -60,6 +60,9 @@ picture_filters() {
 # GameCamera::ApplyBounds keeps the camera between the room's upper and lower limit. With more rows, many rooms are smaller
 # than the view, the limits swap places, and the room moved up and down with Mina. That patch centers such a room:
 # clamp(y, low, high), but (low + high) / 2 if low > high. Other rooms are framed as before.
+# BlackBorder::UpdateRender paints black strips along the four edges of the room, except while a room change is running. On a
+# Mac the upper and lower ones are mostly out of view; with more rows they hid the world around a small room as soon as it
+# settled. That patch leaves out those two. Left and right stay, because the picture is as wide as on a Mac.
 # The last one makes the black bar behind the status bar see-through, so the world can fill the screen: Player's constructor
 # leaves out a palette choice the bar doesn't need and stores a number in its color. Only the first byte of that number
 # matters, as opacity. It's always between 0xbf and 0xc3, so about 75%. --crop-image leaves the bar only behind the items,
@@ -73,6 +76,7 @@ picture_rows() {
     "__ZN4Game6RenderEv=$divide:$(arm_adrp 10 $rows 0x1009aabb8)$by" "__ZN4Game6RenderEv=0b080d08531c6d08:1b0a7d08$nop" \
     "__ZN9HUDCamera6UpdateEv=f0001ce9fd478520fc034260:$(arm_adrp 9 $down 0x1009ba708)b94f01292906fe69" "__ZN9HUDCamera6UpdateEv=4f8590e4:4fa59244" \
     "__ZN10GameCamera11ApplyBoundsER6ycVec3Rf=1e204c811e20cc801e2220001e224c001e202020:1e2078421e2028811e2468401e2c10051e250821" \
+    "__ZN11BlackBorder12UpdateRenderEv=540003ed:1400003d" \
     "__ZN6PlayerC2EP8ycEntityP17GameComponentDescP11PlayerSetup=97ddd51a:bd0136ac"
   printf -- '--picture 256x144-%s --game-variable rows=__ZN10ycRenderer14s_screenHeightE --game-variable rows-down=%s --crop-image 256x16:0-49,100-156x8,198-256 ' "$most" "$down"
 }

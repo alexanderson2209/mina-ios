@@ -1,9 +1,9 @@
 --- a/shim/overrides/AppKit.m
 +++ b/shim/overrides/AppKit.m
-@@ -606,6 +606,10 @@
- static NSEvent *gCurrentEvent;
- static NSUInteger gPresentationOptions;
- 
+@@ -612,6 +612,10 @@
+ void ShimSavesBeforeGame(UIView *root);  // AppKit_SaveHistory.m
+ void ShimSavesOnLeave(void);
+ void ShimSavesFromIcon(UIViewController *root);
 +@interface ShimSceneDelegate : UIResponder <UIWindowSceneDelegate>
 +@property (nonatomic, strong) UIWindow *window;
 +- (void)finishMacLaunch;
@@ -11,7 +11,7 @@
  void ShimCloudBeforeGame(UIView *root);  // AppKit_SteamCloud.m
  void ShimCloudOnLeave(void);
  void ShimCloudFromIcon(UIViewController *root);
-@@ -615,8 +619,8 @@
+@@ -621,8 +625,8 @@
      abort();  // UIApplicationMain never returns
  }
  
@@ -22,7 +22,7 @@
      gUIKitStarted = gUIKitOnFiber = gPolling = YES;
      size_t size = 8 << 20, guard = 16 << 10;
      char *stack = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANON, -1, 0);
-@@ -626,6 +630,25 @@
+@@ -632,6 +636,25 @@
      gUIKitContext.x19_x30[11] = (uint64_t)ShimUIKitFiberMain;  // x30: "return" into the fiber
      gUIKitContext.sp = ((uint64_t)stack + size) & ~15ULL;
      ShimContextSwitch(&gGameContext, &gUIKitContext);  // back here once the scene is up
@@ -45,10 +45,10 @@
 +        gUIKitStarted = YES;
 +        [gScene finishMacLaunch];
 +    } else ShimRunUIKitOnFiber();
+     ShimSavesBeforeGame(gRootVC.view);  // first, so that Steam Cloud sees a restored save
      ShimCloudBeforeGame(gRootVC.view);
  }
- 
-@@ -683,6 +706,7 @@
+@@ -690,6 +713,7 @@
  - (NSWindow *)keyWindow { return gWindows.lastObject; }
  - (NSWindow *)mainWindow { return gWindows.lastObject; }
  - (void)run {
@@ -56,7 +56,7 @@
      if (gUIKitStarted) { for (;;) CFRunLoopRun(); }  // UIKit already up (game polled first)
      NSLog(@"SHIM -[NSApplication run] -> UIApplicationMain");
      UIApplicationMain(*_NSGetArgc(), *_NSGetArgv(), @"UIApplication", @"ShimAppDelegate");  // Info.plist NSPrincipalClass is the Mac app class
-@@ -884,10 +908,6 @@
+@@ -891,10 +915,6 @@
  @implementation ShimAppDelegate
  @end
  
@@ -67,8 +67,8 @@
  @implementation ShimSceneDelegate
  - (void)scene:(UIScene *)scene willConnectToSession:(UISceneSession *)session options:(UISceneConnectionOptions *)options {
      self.window = [[UIWindow alloc] initWithWindowScene:(UIWindowScene *)scene];
-@@ -903,8 +923,12 @@
-     if ([options.shortcutItem.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
+@@ -911,8 +931,12 @@
+     if ([options.shortcutItem.type isEqual:@"restore-save"]) ShimSavesFromIcon(gRootVC);
      // Run the Mac app's launch code after the scene is up: iOS kills apps whose first scene
      // takes ~20 s to connect, and Mac games do heavy setup in applicationDidFinishLaunching.
 -    dispatch_async(dispatch_get_main_queue(), ^{ [self finishMacLaunch]; });
@@ -81,7 +81,7 @@
  
  // Foreground/background -> the Mac app-activation notifications games pause/resume on.
  static void ShimPostApp(NSString *name, SEL delegateSel) {
-@@ -992,9 +1016,13 @@
+@@ -1013,9 +1037,13 @@
          for (GCMouse *m in GCMouse.mice)
              [NSNotificationCenter.defaultCenter postNotificationName:GCMouseDidConnectNotification object:m];
      });

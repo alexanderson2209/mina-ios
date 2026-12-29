@@ -609,6 +609,9 @@ static int gPollDepth;  // main thread: event polls in progress
 static NSEvent *gCurrentEvent;
 static NSUInteger gPresentationOptions;
 
+void ShimSavesBeforeGame(UIView *root);  // AppKit_SaveHistory.m
+void ShimSavesOnLeave(void);
+void ShimSavesFromIcon(UIViewController *root);
 void ShimCloudBeforeGame(UIView *root);  // AppKit_SteamCloud.m
 void ShimCloudOnLeave(void);
 void ShimCloudFromIcon(UIViewController *root);
@@ -629,6 +632,7 @@ static void ShimStartUIKitOnFiber(void) {
     gUIKitContext.x19_x30[11] = (uint64_t)ShimUIKitFiberMain;  // x30: "return" into the fiber
     gUIKitContext.sp = ((uint64_t)stack + size) & ~15ULL;
     ShimContextSwitch(&gGameContext, &gUIKitContext);  // back here once the scene is up
+    ShimSavesBeforeGame(gRootVC.view);  // first, so that Steam Cloud sees a restored save
     ShimCloudBeforeGame(gRootVC.view);
 }
 
@@ -904,6 +908,7 @@ static NSUInteger ShimMacModifiers(UIKeyModifierFlags f) {
     if (launched) return;
     launched = YES;
     if ([options.shortcutItem.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
+    if ([options.shortcutItem.type isEqual:@"restore-save"]) ShimSavesFromIcon(gRootVC);
     // Run the Mac app's launch code after the scene is up: iOS kills apps whose first scene
     // takes ~20 s to connect, and Mac games do heavy setup in applicationDidFinishLaunching.
     dispatch_async(dispatch_get_main_queue(), ^{ [self finishMacLaunch]; });
@@ -926,11 +931,13 @@ static void ShimPostApp(NSString *name, SEL delegateSel) {
     NSLog(@"SHIM scene sceneDidEnterBackground (app state %ld)", (long)UIApplication.sharedApplication.applicationState);
     ShimPostApp(@"NSApplicationWillHideNotification", @selector(applicationWillHide:));
     ShimPostApp(@"NSApplicationDidHideNotification", @selector(applicationDidHide:));
+    ShimSavesOnLeave();
     ShimCloudOnLeave();
     ShimPauseDrawing();
 }
 - (void)windowScene:(UIWindowScene *)scene performActionForShortcutItem:(UIApplicationShortcutItem *)item completionHandler:(void (^)(BOOL))done {
     if ([item.type isEqual:@"steam-cloud"]) ShimCloudFromIcon(gRootVC);
+    if ([item.type isEqual:@"restore-save"]) ShimSavesFromIcon(gRootVC);
     done(YES);
 }
 - (void)sceneWillEnterForeground:(UIScene *)scene {

@@ -157,6 +157,7 @@ Write down the app ID that Feather shows. You need the same one for updates.
   - *If the Steam app is on the same device:* use your account name and password, then approve the sign-in in the Steam app. To fill in both at once, tap **Passwords** above the keyboard.
   - *If it's on another device:* scan the code with it.
   - *Later:* close the game, hold its icon and choose **Steam Cloud**. You sign out there too.
+- **Older saves.** The app keeps copies of your save. To go back to one, close the game, hold its icon and choose **Restore a Save**.
 - **Controls.** Connect a Bluetooth controller, or play with the touch buttons. They disappear while a controller is connected.
 - **120 fps.** In the game: **Options > Video > Max FPS**. It also makes the game answer faster.
 - **Picture filters.** In the game: **Options > Video > Filter**, then left, right or A.
@@ -193,6 +194,6 @@ When you open an issue, never attach `Mina.ipa`, game files or your save.
 
 ## Remove it
 
-Deleting the app deletes its save too. If you use Steam Cloud, open the app once more so that it uploads. Then sign out by holding the icon and choosing **Steam Cloud**, because iOS can keep a saved sign-in after an app is deleted.
+Deleting the app deletes its save and all older copies too. If you use Steam Cloud, open the app once more so that it uploads. Then sign out by holding the icon and choosing **Steam Cloud**, because iOS can keep a saved sign-in after an app is deleted.
 
 On the computer, delete the `mina-ipa` folder. It holds the downloaded game and DepotDownloader.

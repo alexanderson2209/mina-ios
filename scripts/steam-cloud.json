@@ -10,5 +10,6 @@
     "input.yc"
   ],
   "starts": "[YCD Version",
-  "ends": "};\n"
+  "ends": "};\n",
+  "playtime": "fPlayTime"
 }

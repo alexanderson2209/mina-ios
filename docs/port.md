@@ -27,6 +27,7 @@ Your Steam copy is never changed. All of this happens in the new app.
 | **Controllers** | Read directly from the hardware, which iOS doesn't allow | Passed on through iOS, with the right button prompts |
 | **Sound** | Mac audio | The same sound, also with the silent switch on |
 | **Saves** | Synced by the Steam program | Synced by our own Steam Cloud code, because there is no Steam program on iOS |
+| **Older saves** | One backup: the save before the current one | Also dated copies, with a list to go back to one |
 | **Leaving the app** | Not an issue on a Mac | The game pauses at once, and nothing is drawn in the background |
 | **Memory** | Some graphics memory is never given back | Both leaks we found are fixed |
 | **"Steam Not Found"** | Shown when Steam isn't running | Skipped. The game still knows that Steam is missing, and saves locally as it does on a Mac |
@@ -48,6 +49,7 @@ The filters up close, at the phone's real pixel size:
 - **Full speed.** The program runs as it is, at a steady 60 or 120 fps.
 - **More of the world on the screen** on squarer devices, instead of black bars.
 - **Your save travels.** With Steam Cloud, the phone and a computer can share one save.
+- **You can go back.** The app keeps older copies of your save, with or without Steam.
 - **Play without a controller,** or with one and the right prompts.
 - **No jailbreak and no tricks with iOS's security.** It's an ordinary app, signed by you.
 - **No Mac needed.** The app can also be made on Windows.
@@ -78,6 +80,17 @@ The filters up close, at the phone's real pixel size:
 - [Steam's agreement](https://store.steampowered.com/subscriber_agreement/) (section 2G) says that you may not change or reverse engineer a game, except where the law allows it. This port changes your copy, as mods do. Whether you do that with your account is your decision.
 - You can't share the finished app, because it contains the game.
 
+## Going back to an older save
+
+The app copies your save when the game starts, every few minutes while you play, and when you leave or quit. It keeps:
+
+- the last 10 copies, at least five minutes apart
+- the last copy of each of the last 7 days you played
+
+To go back, close the game, hold its icon and choose **Restore a Save**. Pick one by its date and play time. The save you had until then stays in the list, so you can change your mind. If you use Steam Cloud, the restored save is sent there too.
+
+The copies are inside the app, so deleting the app deletes them. They don't show up in the Files app.
+
 ## Steam Cloud saves
 
 Signing in is optional. Without it, your save stays on the device.
@@ -100,7 +113,7 @@ Signing in is optional. Without it, your save stays on the device.
 
 - **The sign-in.** Your password is encrypted with Steam's key, sent only to Steam and never saved. The app keeps a sign-in token in the device's keychain. A token like that is worth protecting like the password itself, so only install an app that you made yourself.
 - **It isn't an official Steam feature for apps.** Valve could change something and break it.
-- **What has been tried:** first upload, uploads while playing, on leaving, and on quitting. **What hasn't:** picking up the save on a computer. Keep a copy of a save you care about before the first try.
+- **What has been tried:** first upload, uploads while playing, on leaving, and on quitting, and a save moving between the phone and a PC. Keep a copy of a save you care about before the first try.
 - **The backups inside the app** don't show up in the Files app. Getting at them takes a Mac with Xcode.
 
 ## Measurements

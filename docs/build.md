@@ -46,7 +46,7 @@ Installing again over the same app keeps the save. Deleting the app deletes it.
 | `scripts/lib.sh`, `scripts/run.sh` | The ten patches to the game's program, each explained |
 | `converter/tools/convert_app.py` | The converter. `--help` lists its options, and `CONVERT_ARGS` passes them on |
 | `ipa/make_ipa.py` | The script for players, in plain Python |
-| `scripts/steam-cloud.json` | Which saves are synced |
+| `scripts/steam-cloud.json` | Which saves are synced, and copied for "Restore a Save" |
 
 The top of `scripts/run.sh` lists its test switches. Three that help a lot:
 
@@ -64,6 +64,7 @@ None of these need the game or a device:
 python3 ipa/test_make_ipa.py              # the script for players. Also on Windows and Linux
 python3 converter/tools/test_macho.py     # changes to program files
 converter/tools/test_steam_cloud.sh       # Steam Cloud rules, against a made-up Steam
+converter/tools/test_save_history.sh      # which older saves are kept, and going back to one
 converter/tools/test_filters.sh           # the picture filters
 ```
 

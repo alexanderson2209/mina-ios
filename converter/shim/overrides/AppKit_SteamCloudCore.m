@@ -525,7 +525,13 @@ static uint32_t Word(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | 
     c.ignored = plist[@"ignored"] ?: @[];
     c.starts = plist[@"starts"] ?: @"";
     c.ends = plist[@"ends"] ?: @"";
+    c.playtime = plist[@"playtime"];
     return c.app && c.game && c.folder && c.files.count ? c : nil;
+}
+- (BOOL)complete:(NSData *)data {
+    NSData *starts = [_starts dataUsingEncoding:NSUTF8StringEncoding], *ends = [_ends dataUsingEncoding:NSUTF8StringEncoding];
+    return data.length && data.length >= starts.length + ends.length && [[data subdataWithRange:NSMakeRange(0, starts.length)] isEqual:starts]
+        && [[data subdataWithRange:NSMakeRange(data.length - ends.length, ends.length)] isEqual:ends];
 }
 @end
 
@@ -567,11 +573,6 @@ static NSDictionary<NSString *, NSString *> *Hashes(NSArray<ShimCloudFile *> *fi
     }
     return out;
 }
-- (BOOL)complete:(NSData *)data {
-    NSData *starts = [_config.starts dataUsingEncoding:NSUTF8StringEncoding], *ends = [_config.ends dataUsingEncoding:NSUTF8StringEncoding];
-    return data.length && data.length >= starts.length + ends.length && [[data subdataWithRange:NSMakeRange(0, starts.length)] isEqual:starts]
-        && [[data subdataWithRange:NSMakeRange(data.length - ends.length, ends.length)] isEqual:ends];
-}
 
 // The last sync: which account, and what each side had right after it.
 - (NSDictionary *)record {
@@ -612,7 +613,7 @@ static NSDictionary<NSString *, NSString *> *Hashes(NSArray<ShimCloudFile *> *fi
     if (!plan.cloud) return nil;
     plan.change = change;
     plan.local = self.local;
-    if (plan.local.count && ![self complete:[NSData dataWithContentsOfFile:[self path:_config.files[0]]]]) {
+    if (plan.local.count && ![_config complete:[NSData dataWithContentsOfFile:[self path:_config.files[0]]]]) {
         Fail(error, 21, @"The save on this device looks unfinished, so nothing was synced.");
         return nil;
     }
@@ -663,7 +664,7 @@ static NSDictionary<NSString *, NSString *> *Hashes(NSArray<ShimCloudFile *> *fi
     // All of it arrives and is checked before anything here is touched.
     NSDictionary<NSString *, NSData *> *incoming = [self fetch:plan.cloud from:server error:error];
     if (!incoming) return NO;
-    for (NSString *name in incoming) if (![self complete:incoming[name]]) return Fail(error, 24, [NSString stringWithFormat:@"Steam Cloud's %@ looks damaged.", name]);
+    for (NSString *name in incoming) if (![_config complete:incoming[name]]) return Fail(error, 24, [NSString stringWithFormat:@"Steam Cloud's %@ looks damaged.", name]);
     NSDictionary<NSString *, NSData *> *old = [self read:plan.local error:error];
     if (!old || ![self backUp:old from:@"this device" error:error]) return NO;
     @synchronized (self) {
@@ -688,7 +689,7 @@ static NSDictionary<NSString *, NSString *> *Hashes(NSArray<ShimCloudFile *> *fi
     NSDictionary *there = Hashes(plan.cloud);
     NSMutableDictionary *send = [NSMutableDictionary new], *stamps = [NSMutableDictionary new];
     for (ShimCloudFile *f in plan.local) {
-        if (![self complete:here[f.name]]) return Fail(error, 21, [NSString stringWithFormat:@"%@ on this device looks unfinished.", f.name]);
+        if (![_config complete:here[f.name]]) return Fail(error, 21, [NSString stringWithFormat:@"%@ on this device looks unfinished.", f.name]);
         if ([there[f.name] isEqual:f.sha1]) continue;
         send[f.name] = here[f.name];
         stamps[f.name] = @(f.timestamp);

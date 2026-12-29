@@ -7,6 +7,7 @@
 #   FPS_TEST=120 stands in for the game's Max FPS setting. BACKGROUND_TEST=1 keeps the app awake after it's left, for its log.
 #   LAG_TEST=1 can time button presses, see converter/shim/overrides/IOKit_LagTest.m. Use it with SAVE=copy PAD_TEST=live.
 #   SAVE=copy lets the game use a throwaway copy of the save, so tests can play without changing the real one.
+#   SAVES=restore opens the list of older saves at the start, SAVES=restore:2 restores the third row. SAVES=off makes no copies.
 #   CLOUD=off skips Steam Cloud, as the two tests above do; CLOUD=skip only its check before the game. CLOUD=tap:1 taps "Not now".
 set -euo pipefail
 . "$(dirname "$0")/lib.sh"
@@ -27,12 +28,12 @@ leak="__ZN11ycGpuBuffer6UploadEPv=370800e8:d503201f"
 # shown; this goes on to where closing it leads. Steam is still reported as missing.
 notice="__ZN20MessagePromptManager6UpdateEf=321f0108f0026129b90d5128b0026148:321f0108f0026129b90d512814000075"
 # 4494a5 is the teal of the game's menu frames; Mina's black outline disappears on black.
-export CONVERT_ARGS="--touch-controls --steam-cloud ../../scripts/steam-cloud.json --icon-background 4494a5 --patch-function $leak --patch-function $notice $(picture_rows "${ROWS:-196}") --game-variable fps=__ZN12_GLOBAL__N_111s_targetFPSE $(picture_filters) ${CONVERT_ARGS:-}"
+export CONVERT_ARGS="--touch-controls --steam-cloud ../../scripts/steam-cloud.json --save-history ../../scripts/steam-cloud.json --icon-background 4494a5 --patch-function $leak --patch-function $notice $(picture_rows "${ROWS:-196}") --game-variable fps=__ZN12_GLOBAL__N_111s_targetFPSE $(picture_filters) ${CONVERT_ARGS:-}"
 [ -n "${HUD:-}" ] || CONVERT_ARGS="$CONVERT_ARGS --no-metal-hud"
 mkdir -p "$T" "$ROOT/logs"
 [ -z "${PAD_TEST:-}${RESIZE_TEST:-}" ] || CLOUD="${CLOUD:-off}"
 if [ "${SAVE:-}" = copy ]; then CLOUD=off; export SAVE_TEST="Library/Application Support/Yacht Club Games"; fi
-export CLOUD="${CLOUD:-}"
+export CLOUD="${CLOUD:-}" SAVES="${SAVES:-}"
 
 profile="$T/profiles/$BUNDLE_ID.mobileprovision"
 ents=()

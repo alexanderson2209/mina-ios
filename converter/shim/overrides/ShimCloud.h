@@ -43,6 +43,8 @@ typedef NS_ENUM(NSInteger, ShimCloudAction) {
 @property (nonatomic, copy) NSArray<NSString *> *files;    // synced together; the first is the save itself
 @property (nonatomic, copy) NSArray<NSString *> *ignored;  // the game's other cloud files, left alone
 @property (nonatomic, copy) NSString *starts, *ends;       // how a complete file starts and ends
+@property (nonatomic, copy, nullable) NSString *playtime;  // the save's own name for the seconds played, for the save history
+- (BOOL)complete:(nullable NSData *)data;
 + (nullable instancetype)configWith:(nullable NSDictionary *)plist;
 @end
 

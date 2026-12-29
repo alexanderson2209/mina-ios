@@ -240,9 +240,11 @@ EXPORT int rename(const char *a, const char *b) {
     REAL(int, "rename", const char *, const char *);
     char b1[PATH_MAX], b2[PATH_MAX]; return real(Redirect(a, b1, sizeof b1), Redirect(b, b2, sizeof b2));
 }
-// _Exit skips atexit. Mina quits this way, so what has to happen first is called from here (AppKit_SteamCloud.m).
+// _Exit skips atexit. Mina quits this way, so what has to happen first is called from here: a copy for the save
+// history (AppKit_SaveHistory.m), then the upload (AppKit_SteamCloud.m), which can take some seconds.
 EXPORT void _Exit(int status) {
-    void (*before)(void) = dlsym(RTLD_DEFAULT, "ShimBeforeExit");
+    void (*copy)(void) = dlsym(RTLD_DEFAULT, "ShimSavesBeforeExit"), (*before)(void) = dlsym(RTLD_DEFAULT, "ShimBeforeExit");
+    if (copy) copy();
     if (before) before();
     _exit(status);
 }

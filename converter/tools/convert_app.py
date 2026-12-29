@@ -300,6 +300,7 @@ def main():
     ap.add_argument("--crop-image", type=crop_image, metavar="WIDTHxHEIGHT:FIRST-END[xROWS],...",
                     help="keep only these columns, and their top ROWS, of the game's one-colored image of that size (AppKit_CropImage.m)")
     ap.add_argument("--steam-cloud", metavar="FILE.json", help="keep saves in Steam Cloud; see ShimCloudConfig in shim/overrides/ShimCloud.h")
+    ap.add_argument("--save-history", metavar="FILE.json", help="keep dated copies of the save on the device, with a list to go back; takes the same file as --steam-cloud")
     ap.add_argument("--icon-background", default="000000", metavar="RRGGBB",
                     help="colour behind the Mac app's icon, since iOS icons can't be see-through (default black)")
     ap.add_argument("--no-metal-hud", action="store_true", help="don't show Apple's Metal performance HUD")
@@ -516,8 +517,12 @@ def main():
         plist["SHIMFilters"] = a.filters
     if a.steam_cloud:
         plist["SHIMSteamCloud"] = json.load(open(a.steam_cloud))
-        plist["UIApplicationShortcutItems"] = [{"UIApplicationShortcutItemType": "steam-cloud", "UIApplicationShortcutItemTitle": "Steam Cloud",
-                                                "UIApplicationShortcutItemIconSymbolName": "icloud"}]
+        plist.setdefault("UIApplicationShortcutItems", []).append({"UIApplicationShortcutItemType": "steam-cloud", "UIApplicationShortcutItemTitle": "Steam Cloud",
+                                                                   "UIApplicationShortcutItemIconSymbolName": "icloud"})
+    if a.save_history:
+        plist["SHIMSaveHistory"] = json.load(open(a.save_history))
+        plist.setdefault("UIApplicationShortcutItems", []).append({"UIApplicationShortcutItemType": "restore-save", "UIApplicationShortcutItemTitle": "Restore a Save",
+                                                                   "UIApplicationShortcutItemIconSymbolName": "clock.arrow.circlepath"})
     if a.trace:
         plist["SHIMTrace"] = a.trace
     if a.redirect_app_parent:

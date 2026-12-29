@@ -45,6 +45,9 @@ From the call table in mina-recomp's `runtime/src/metal.c`. The Mac-only ones ma
 
 - Windows saves are in `%APPDATA%\Yacht Club Games\Mina the Hollower` ([guide](https://tposegaming.com/how-to-save-in-mina-the-hollower/)).
 - **Seen** on this Mac: `~/Library/Application Support/Yacht Club Games/Mina the Hollower`. **Seen** on the iPhone: the same path inside the app's container, and the save loads after closing and reopening the game. It also survives reinstalling over the top. Deleting the app deletes it, so keep a copy (`devicectl device copy from`).
+- **Seen** on the iPhone: one `saveData.yc` holds all 10 profiles. It's text, and `fPlayTime` in it is the time the profile menu shows. The menu can also copy and delete profiles.
+- **Seen** in our backups, which hold 10 different saves: `saveData.bak.yc` is only the save before the current one, mostly 2 to 40 seconds of play older, at most 5 minutes. The game writes it first, then `saveData.yc`, by emptying the file and filling it again. It saves at checkpoints and on entering a room, so the last ten saves can cover just a few minutes.
+- **Predicted** from the game's code (`SaveManager::ReadSaveData`, `MessagePrompt::Update`): if the save can't be loaded, a message offers to load the `.bak` file. The game keeps no other backups. Ours are in gap 11.
 
 ## Other ports of this same Mac program
 

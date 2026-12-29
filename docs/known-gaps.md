@@ -110,7 +110,7 @@ Checked against our own copy of the game on 25 December 2026 by reading its code
 
 ## 9. Steam Cloud saves
 
-**Seen on the iPhone:** the sign-in offer, and the game starting after it. The user signed in with a real account and approved the first upload, and quitting from the title's Exit uploads the save. So do the check every two minutes during play and leaving the game without quitting, even when it's then closed by force. **Not tried yet:** a download on a computer.
+**Seen on the iPhone:** the sign-in offer, and the game starting after it. The user signed in with a real account and approved the first upload, and quitting from the title's Exit uploads the save. So do the check every two minutes during play and leaving the game without quitting, even when it's then closed by force. The user also played on the iPhone and then on a PC, and the save moved between the two.
 
 - **Seen on the iPhone: the game quits with `_Exit`** (in `Game::Shutdown`), which skips `atexit`, so the user's first quit uploaded nothing. The `libSystem` shim now calls `ShimBeforeExit` first. It took 5 seconds.
 - What the sync did is in `Library/Application Support/SteamCloud/log.txt` in the app's folder, without account details. `last-sync.json` next to it has the checksums Steam confirmed.
@@ -166,6 +166,17 @@ Tested on the Mac only: the converter gives the same result as the Mac one, refu
 - `as_library` turns the program into a bundle and shrinks `__PAGEZERO`. The loader finds `LC_MAIN` and calls it. `libsteam_api.dylib` has to be looked up from the game's folder (`@loader_path`), not the app's.
 - `SHIM_GAME_DIR` tells the shims where the game is. Without it nothing changes for the normal build.
 - The loader starts the game right away. **Unknown:** showing our own screens first and then starting the game without closing the app. The Steam Cloud screens already run before the game reads its save, so that is the place to try.
+
+## 11. Going back to an older save
+
+The game has no history of its own (`docs/game.md`, Saves), and Steam Cloud only has the newest save. So the app keeps dated copies. **Seen on the iPhone**, on a copy of the save: copies at the start, during play, on leaving and on quitting; the list; and going back, after which the game's profile menu showed the older game. **Seen in the simulator:** a restored save goes up to a made-up Steam Cloud without a question. **Not tried yet:** opening the list from the app's icon on the iPhone, and a restored save with the real Steam Cloud.
+
+- Turned on by `convert_app.py --save-history scripts/steam-cloud.json`; it needs no Steam Cloud. Code: `AppKit_SaveHistory.m` (list and timing), `AppKit_SaveHistoryCore.m` (rules), `ShimSaves.h`.
+- What stays: the last 10 copies that are at least five minutes apart, and the last copy of each of the last 7 days with one. That's under 2 MB. The game saves too often for "the last ten saves": they'd be gone in minutes.
+- Holding the app's icon shows "Restore a Save". The list opens before the game reads its save, and Steam Cloud is checked after it. While the game runs, a message asks to close it first, because it would overwrite the restored save.
+- Going back first makes sure that the save in use has a copy, which then stays even if others are close in time. A damaged save is put aside as it is, in a folder ending in `damaged`. If neither works, nothing is replaced.
+- Copies are in `Documents/Save History` in the app's folder, named after the time of the save in UTC. `Cloud Save Backups` next to it belongs to Steam Cloud (gap 9). Nothing cleans that one up: 53 folders and 2.3 MB after three days.
+- Tests: `converter/tools/test_save_history.sh` (rules, on the Mac) and `converter/tools/test_cloud_screens.sh <simulator> saves` (the list; also `saves-none` and `saves-cloud`).
 
 ## Missing calls that should be harmless
 

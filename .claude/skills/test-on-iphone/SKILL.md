@@ -33,6 +33,7 @@ Nothing in this project counts as fixed until it was seen on the phone. But the 
 | `SAVE=copy` | the game plays on a throwaway copy of the save, with Steam Cloud off. Use it for every test that goes past the title screen |
 | `LAG_TEST=1` | lets `$P lag down.up.60` time button presses until the screen shows them. Use it with `SAVE=copy PAD_TEST=live`, in the pause menu, where nothing else moves |
 | `CLOUD=off`, `CLOUD=skip` | no Steam Cloud, or only no check before the game. Use one of them unless Steam Cloud is what you test |
+| `SAVES=restore`, `SAVES=restore:2`, `SAVES=off` | opens the list of older saves at the start; also restores its third row after six seconds; or makes no copies. With `SAVE=copy` the list has its own copies, in `tmp/save-history`, and never touches the real ones. Without it, `restore:2` replaces the real save |
 | `ROWS=144` | the game's own picture height instead of one that fits the screen. Needs a new build |
 | `HUD=1` | Apple's performance numbers on the screen |
 | `CONVERT_ARGS="..."` | options for `converter/tools/convert_app.py` |

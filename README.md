@@ -6,6 +6,8 @@ This turns your own Steam copy of Mina the Hollower into an app for your iPhone 
 
 **Unofficial.** Not made or supported by Yacht Club Games, Valve or Apple. There are no game files here: you need to own the game on Steam, and you make the app yourself.
 
+**Something doesn't work?** Please [report it here](https://github.com/alexanderson2209/mina-ios/issues), not to Yacht Club Games. They didn't make this port and can't help with it.
+
 ![The game on an open iPhone Duo: Mina in the Blighted Docks](docs/images/game.jpg)
 
 ## Install it

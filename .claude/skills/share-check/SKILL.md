@@ -35,8 +35,8 @@ Share only when the user asked for that upload. A request to commit isn't one to
 
 A finding in the user's own words, such as a name they want to publish, is their decision.
 
-## Private or public
+## The repository is public
 
-The repository was still private on 2026-12-28, and its page wasn't live. Don't trust this line: step 6 shows what is true now. Once it's public, everyone sees every push at once, with all of git's history, and pushes to `docs/` change the page at https://alexanderson2209.github.io/mina-ios/ too. So the check comes before each push, not only before a release. The user decided to publish the pictures of the game in `docs/images/` and `docs/web/`. That covers those pictures; ask before adding others.
+Since 2026-12-28 (step 6 shows whether that's still true). Everyone sees every push at once, with all of git's history, and pushes to `docs/` change the page at https://alexanderson2209.github.io/mina-ios/ too. So the check comes before each push, not only before a release. The user decided to publish the pictures of the game in `docs/images/` and `docs/web/`. That covers those pictures; ask before adding others.
 
 `PRIVATE_WORDS="word one,word two"` in `.env` adds words to search for, such as an account name or an email address. `.env` itself is never shared.
